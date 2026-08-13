@@ -1,0 +1,33 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.routers import patients, measurements, symptoms, predictions
+
+app = FastAPI(
+    title="Long-COVID Digital Phenotyping API",
+    description=(
+        "Research and decision-support tool for forecasting Post-Exertional Malaise "
+        "in Long COVID patients. Not an autonomous diagnostic system."
+    ),
+    version="0.1.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],   # Tighten in production
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(patients.router)
+app.include_router(measurements.router)
+app.include_router(symptoms.router)
+app.include_router(predictions.router)
+
+
+@app.get("/health", tags=["meta"])
+async def health():
+    return {"status": "ok", "service": "long-covid-backend"}
