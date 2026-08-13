@@ -72,11 +72,11 @@ HORIZONS_H     = [12, 24, 48]                          # forecast horizons
 TRAIN_RATIO    = 0.70
 
 # PEM heuristic thresholds (applied per-patient using their own percentiles)
-HRV_LOW_PCTILE  = 15   # HRV below this → crash signal
-HR_HIGH_PCTILE  = 85   # HR above this  → crash signal
-RESP_HIGH_PCTILE = 85  # resp above this → crash signal
-BATTERY_ABS_LOW  = 20  # absolute body_battery threshold (0–100 scale)
-MIN_SIGNALS_FLAGGED = 3  # need ≥ this many signals in distress zone
+HRV_LOW_PCTILE   = 10   # HRV below this → crash signal (stricter: 10th pctile)
+HR_HIGH_PCTILE   = 90   # HR above this  → crash signal (stricter: 90th pctile)
+RESP_HIGH_PCTILE = 90   # resp above this → crash signal (stricter: 90th pctile)
+BATTERY_ABS_LOW  = 20   # absolute body_battery threshold (0–100 scale)
+MIN_SIGNALS_FLAGGED = 3  # need ≥ this many signals AND body_battery must be one of them
 
 
 # ── PEM labelling ─────────────────────────────────────────────────────────────
@@ -106,7 +106,8 @@ def compute_pem_flags(df: pd.DataFrame) -> pd.Series:
         n_flagged = cond_hrv.astype(int) + cond_hr.astype(int) + \
                     cond_resp.astype(int) + cond_bat.astype(int)
 
-        flags.loc[mask] = n_flagged >= MIN_SIGNALS_FLAGGED
+        # Require battery to be low AND at least 2 other signals in distress
+        flags.loc[mask] = cond_bat & (n_flagged >= MIN_SIGNALS_FLAGGED)
 
     return flags
 

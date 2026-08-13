@@ -98,6 +98,10 @@ class PatientNormalizer:
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
         """Apply z-score normalisation using fitted statistics."""
         df_out = df.copy()
+        # Ensure all signal columns are float so assignment never hits dtype mismatch
+        for col in SIGNAL_COLS:
+            if col in df_out.columns:
+                df_out[col] = df_out[col].astype(float)
         for pid in df_out['patient_id'].unique():
             if pid not in self.patient_stats:
                 continue
