@@ -51,6 +51,17 @@ pgdata/
 .vscode/
 *.swp
 *.swo
+
+# Data & Models
+*.npy
+*.npz
+*.pkl
+*.pt
+*.pth
+util/*.csv.gz
+ml/data/windows.npy
+ml/data/labels.npy
+ml/data/normalizer.pkl
 .DS_Store
 Thumbs.db
 
