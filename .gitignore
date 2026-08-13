@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.env
+*.env
+
+# PyTorch / ML
+ml/checkpoints/
+ml/runs/
+ml/data/raw/
+ml/data/processed/
+*.pt
+*.pth
+*.ckpt
+*.pkl
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+.pnp
+.pnp.js
+
+# Databases
+*.sqlite
+*.db
+pgdata/
+
+# Docker
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Secrets
+*.pem
+*.key
+secrets/
+.secrets
+
+# Coverage
+.coverage
+htmlcov/

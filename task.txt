@@ -1,0 +1,27 @@
+Personalized Self-Supervised Digital Phenotyping for Forecasting Post-Exertional Symptom Exacerbation in Long COVID
+Coding task
+Develop a mobile and wearable-monitoring platform using:
+heart rate and heart-rate variability;
+oxygen saturation;
+sleep;
+activity and step counts;
+skin temperature;
+respiratory measurements;
+patient-reported fatigue, pain and cognitive symptoms.
+
+Train a self-supervised time-series foundation model to learn individual physiological baselines. Add:
+anomaly detection;
+personalized forecasting;
+uncertainty estimation;
+missing-data imputation;
+interpretable risk factors;
+privacy-preserving federated training.
+
+Research question
+Can the system forecast symptom deterioration or post-exertional malaise 12–48 hours before the patient reports it?
+
+Important framing
+The system should be presented as a research and decision-support tool, not as an autonomous diagnostic system.
+
+Required experiments
+Compare population-level and personalized models. Conduct temporal external validation and evaluate AUROC, PR-AUC, calibration, forecast horizon, false alarms and performance across patient subgroups.
