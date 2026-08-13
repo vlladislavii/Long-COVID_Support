@@ -32,14 +32,12 @@ class Measurement(Base):
     patient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("patients.id"), primary_key=True)
 
     heart_rate: Mapped[float | None] = mapped_column(Float)
-    hrv_rmssd: Mapped[float | None] = mapped_column(Float)
+    heart_rate_variability: Mapped[float | None] = mapped_column(Float)
     spo2: Mapped[float | None] = mapped_column(Float)
-    skin_temp: Mapped[float | None] = mapped_column(Float)
-    resp_rate: Mapped[float | None] = mapped_column(Float)
+    respirations_per_minute: Mapped[float | None] = mapped_column(Float)
     steps: Mapped[int | None] = mapped_column(Integer)
-    activity_level: Mapped[float | None] = mapped_column(Float)
-    sleep_stage: Mapped[str | None] = mapped_column(String(10))
-    sleep_duration: Mapped[float | None] = mapped_column(Float)
+    distance: Mapped[float | None] = mapped_column(Float)
+    body_battery: Mapped[float | None] = mapped_column(Float)
 
     patient: Mapped["Patient"] = relationship(back_populates="measurements")
 

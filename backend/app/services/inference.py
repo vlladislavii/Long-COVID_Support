@@ -27,8 +27,8 @@ from app.models.orm import Measurement, Prediction
 logger = logging.getLogger(__name__)
 
 SIGNAL_COLS = [
-    "heart_rate", "hrv_rmssd", "spo2", "skin_temp", "resp_rate",
-    "steps", "activity_level", "sleep_stage", "sleep_duration",
+    "heart_rate", "heart_rate_variability", "spo2",
+    "respirations_per_minute", "steps", "distance", "body_battery",
 ]
 WINDOW_HOURS = 24
 STEP_MINUTES = 5
@@ -94,10 +94,10 @@ class InferenceService:
             pass
 
         # Stack channels; replace NaN with 0 for now (full imputation in ml/)
-        arr = np.stack([data[c] for c in SIGNAL_COLS], axis=-1)   # (N_STEPS, 9)
+        arr = np.stack([data[c] for c in SIGNAL_COLS], axis=-1)   # (N_STEPS, 7)
         missingness = np.isnan(arr).any(axis=-1, keepdims=True).astype(np.float32)
         arr = np.nan_to_num(arr, nan=0.0)
-        arr = np.concatenate([arr, missingness], axis=-1)          # (N_STEPS, 10)
+        arr = np.concatenate([arr, missingness], axis=-1)          # (N_STEPS, 8)
         return arr.astype(np.float32)
 
     def _load_model(self):

@@ -1,106 +1,146 @@
 """
 Preprocessing pipeline for Long-COVID physiological time-series.
 
+Source dataset: util/user_health_data_per_minute.csv.gz
+Columns: user_id, received_date, heart_rate, heart_rate_variability,
+         spo2, steps, respirations_per_minute, distance, body_battery
+
 Pipeline (must match inference-time transform in backend/app/services/inference.py):
-  1. Load raw DataFrame with columns: time, patient_id, heart_rate, hrv_rmssd,
-     spo2, skin_temp, resp_rate, steps, activity_level, sleep_stage, sleep_duration,
-     fatigue_lag1d, pain_lag1d, brain_fog_lag1d
-  2. Resample to 5-minute grid (forward-fill sleep, symptom columns; mean-agg wearable signals)
-  3. Encode sleep_stage: wake=0, light=1, deep=2, rem=3
-  4. Per-patient rolling 7-day z-score normalisation (fit on train split only)
-  5. Add binary missingness indicator channel
-  6. Return np.ndarray of shape (N_steps, 13)
+  1. Load raw DataFrame; rename columns to canonical names
+  2. Resample to 5-minute grid (sum for steps/distance, mean for all others)
+  3. Per-patient z-score normalisation (fit on train split only)
+  4. Add binary missingness indicator channel
+  5. Return np.ndarray of shape (N_steps, 8)  — 7 signals + missingness
+
+Input channels (C=8):
+  0: heart_rate
+  1: heart_rate_variability
+  2: spo2
+  3: steps
+  4: respirations_per_minute
+  5: distance
+  6: body_battery
+  7: missingness_mask  (1 = any channel was NaN before imputation)
+
+Dropped (not in dataset):
+  skin_temp, sleep_stage, sleep_duration,
+  fatigue_lag1d, pain_lag1d, brain_fog_lag1d
 """
 import pandas as pd
 import numpy as np
 import pickle
 
+# Canonical signal column names — match CSV exactly
 SIGNAL_COLS = [
-    'heart_rate', 'hrv_rmssd', 'spo2', 'skin_temp', 'resp_rate', 'steps',
-    'activity_level', 'sleep_stage', 'sleep_duration', 'fatigue_lag1d',
-    'pain_lag1d', 'brain_fog_lag1d'
+    'heart_rate',
+    'heart_rate_variability',
+    'spo2',
+    'steps',
+    'respirations_per_minute',
+    'distance',
+    'body_battery',
 ]
 
-SLEEP_STAGE_MAP = {
-    'wake': 0,
-    'light': 1,
-    'deep': 2,
-    'rem': 3
-}
+# Columns aggregated by sum over a 5-min window (counts/totals)
+SUM_COLS = {'steps', 'distance'}
+
+
+def load_raw(path: str) -> pd.DataFrame:
+    """Load the gzipped CSV and parse timestamps."""
+    df = pd.read_csv(path, parse_dates=['received_date'])
+    df = df.rename(columns={'received_date': 'time', 'user_id': 'patient_id'})
+    return df
+
 
 def resample_patient(df: pd.DataFrame, step_minutes: int = 5) -> pd.DataFrame:
+    """Resample a single patient's DataFrame to a fixed-frequency grid.
+
+    - Sum columns: steps, distance (aggregate totals per window)
+    - Mean columns: heart_rate, hrv, spo2, resp_rate, body_battery
+    """
     df = df.copy()
     if not pd.api.types.is_datetime64_any_dtype(df['time']):
         df['time'] = pd.to_datetime(df['time'])
-    df = df.set_index('time')
-    
-    agg_dict = {}
-    for col in SIGNAL_COLS:
-        if col in ['sleep_stage', 'sleep_duration', 'fatigue_lag1d', 'pain_lag1d', 'brain_fog_lag1d']:
-            pass
-        elif col in ['steps', 'activity_level']:
-            agg_dict[col] = 'sum'
-        else:
-            agg_dict[col] = 'mean'
-            
-    resampled = df.resample(f'{step_minutes}T').agg(agg_dict)
-    
-    for col in ['sleep_stage', 'sleep_duration', 'fatigue_lag1d', 'pain_lag1d', 'brain_fog_lag1d']:
-        if col in df.columns:
-            resampled[col] = df[col].resample(f'{step_minutes}T').ffill()
-            
+    df = df.set_index('time').sort_index()
+
+    agg_dict = {
+        col: ('sum' if col in SUM_COLS else 'mean')
+        for col in SIGNAL_COLS
+        if col in df.columns
+    }
+    resampled = df.resample(f'{step_minutes}min').agg(agg_dict)
     return resampled.reset_index()
 
-def encode_sleep_stage(series: pd.Series) -> pd.Series:
-    return series.map(SLEEP_STAGE_MAP).fillna(-1)
 
 class PatientNormalizer:
+    """Per-patient z-score normalizer.
+
+    Fit only on the training split to prevent data leakage.
+    Persists patient statistics to disk for use at inference time.
+    """
+
     def __init__(self):
-        self.patient_stats = {}
-        self.rolling_window = 7 * 24 * 12
-        
-    def fit(self, df: pd.DataFrame):
+        self.patient_stats: dict = {}
+
+    def fit(self, df: pd.DataFrame) -> None:
+        """Compute per-patient mean and std for each signal channel."""
         for pid in df['patient_id'].unique():
             pdf = df[df['patient_id'] == pid].sort_values('time')
             self.patient_stats[pid] = {
                 col: {
-                    'mean': pdf[col].mean(),
-                    'std': pdf[col].std() if pdf[col].std() > 0 else 1.0
-                } for col in SIGNAL_COLS if col in pdf.columns and pd.api.types.is_numeric_dtype(pdf[col])
+                    'mean': float(pdf[col].mean()),
+                    'std': float(pdf[col].std()) if float(pdf[col].std()) > 0 else 1.0,
+                }
+                for col in SIGNAL_COLS
+                if col in pdf.columns and pd.api.types.is_numeric_dtype(pdf[col])
             }
-            
+
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Apply z-score normalisation using fitted statistics."""
         df_out = df.copy()
         for pid in df_out['patient_id'].unique():
             if pid not in self.patient_stats:
                 continue
             idx = df_out['patient_id'] == pid
             for col in SIGNAL_COLS:
-                if col in self.patient_stats[pid] and col not in ['sleep_stage', 'missingness_mask']:
+                if col in self.patient_stats[pid]:
                     mean = self.patient_stats[pid][col]['mean']
                     std = self.patient_stats[pid][col]['std']
                     df_out.loc[idx, col] = (df_out.loc[idx, col] - mean) / std
         return df_out
 
-    def save(self, path: str):
+    def save(self, path: str) -> None:
         with open(path, 'wb') as f:
             pickle.dump(self.patient_stats, f)
-            
-    def load(self, path: str):
+
+    def load(self, path: str) -> None:
         with open(path, 'rb') as f:
             self.patient_stats = pickle.load(f)
 
-def build_windows(df: pd.DataFrame, window_hours: int = 24, step_minutes: int = 5) -> np.ndarray:
-    steps_per_window = (window_hours * 60) // step_minutes
+
+def build_windows(
+    df: pd.DataFrame,
+    window_hours: int = 24,
+    step_minutes: int = 5,
+) -> np.ndarray:
+    """Extract sliding windows from a preprocessed, normalised DataFrame.
+
+    Returns
+    -------
+    np.ndarray of shape (N_windows, N_steps=288, C=8)
+    Last channel is the binary missingness indicator.
+    """
+    steps_per_window = (window_hours * 60) // step_minutes   # 288
+
+    # Add missingness channel before extracting values
+    missingness = df[SIGNAL_COLS].isna().any(axis=1).astype(float).values
+
+    # Fill remaining NaNs with 0 (short gaps handled by imputation upstream)
+    data = df[SIGNAL_COLS].fillna(0.0).values          # (T, 7)
+    data = np.concatenate([data, missingness[:, None]], axis=1)   # (T, 8)
+
     windows = []
-    
-    if 'missingness_mask' not in df.columns:
-        df['missingness_mask'] = df[SIGNAL_COLS].isna().any(axis=1).astype(float)
-        
-    cols_to_extract = SIGNAL_COLS + ['missingness_mask']
-    data_arr = df[cols_to_extract].to_numpy()
-    
-    for i in range(len(data_arr) - steps_per_window + 1):
-        windows.append(data_arr[i:i+steps_per_window])
-        
-    return np.array(windows)
+    for i in range(len(data) - steps_per_window + 1):
+        windows.append(data[i: i + steps_per_window])
+
+    return np.array(windows, dtype=np.float32)   # (N, 288, 8)

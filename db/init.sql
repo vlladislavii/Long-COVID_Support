@@ -23,19 +23,17 @@ CREATE TABLE IF NOT EXISTS patients (
 -- measurements hypertable (time-series, partitioned by time)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS measurements (
-    time             TIMESTAMPTZ      NOT NULL,
-    patient_id       UUID             NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    time                     TIMESTAMPTZ      NOT NULL,
+    patient_id               UUID             NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
 
-    -- Wearable signals
-    heart_rate       FLOAT,           -- bpm
-    hrv_rmssd        FLOAT,           -- ms (Root Mean Square of Successive Differences)
-    spo2             FLOAT,           -- % oxygen saturation
-    skin_temp        FLOAT,           -- °C delta from personal 7-day baseline
-    resp_rate        FLOAT,           -- breaths per minute
-    steps            INT,             -- step count per 5-min window
-    activity_level   FLOAT,           -- MET-equivalent intensity (0–8 scale)
-    sleep_stage      VARCHAR(10),     -- 'wake', 'light', 'deep', 'rem'
-    sleep_duration   FLOAT            -- hours (daily aggregate, forward-filled)
+    -- Wearable signals (source: user_health_data_per_minute.csv.gz)
+    heart_rate               FLOAT,           -- bpm
+    heart_rate_variability   FLOAT,           -- ms
+    spo2                     FLOAT,           -- % oxygen saturation
+    respirations_per_minute  FLOAT,           -- breaths per minute
+    steps                    INT,             -- step count per 5-min window
+    distance                 FLOAT,           -- metres per 5-min window
+    body_battery             FLOAT            -- Garmin energy/fatigue score (0–100)
 );
 
 -- Convert to TimescaleDB hypertable (partitioned by 1-week chunks)

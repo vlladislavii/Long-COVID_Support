@@ -23,14 +23,12 @@ class PatientRead(PatientCreate):
 class MeasurementCreate(BaseModel):
     time: datetime
     heart_rate: float | None = Field(None, ge=20, le=300)
-    hrv_rmssd: float | None = Field(None, ge=0)
+    heart_rate_variability: float | None = Field(None, ge=0)
     spo2: float | None = Field(None, ge=50, le=100)
-    skin_temp: float | None = None          # delta from baseline
-    resp_rate: float | None = Field(None, ge=0, le=60)
+    respirations_per_minute: float | None = Field(None, ge=0, le=60)
     steps: int | None = Field(None, ge=0)
-    activity_level: float | None = Field(None, ge=0, le=8)
-    sleep_stage: str | None = Field(None, pattern="^(wake|light|deep|rem)$")
-    sleep_duration: float | None = Field(None, ge=0, le=24)
+    distance: float | None = Field(None, ge=0)
+    body_battery: float | None = Field(None, ge=0, le=100)
 
 
 class MeasurementBatchCreate(BaseModel):

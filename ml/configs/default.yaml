@@ -1,7 +1,7 @@
 data:
   window_hours: 24
   step_minutes: 5
-  n_channels: 13
+  n_channels: 8
   mask_ratio: 0.75
   train_ratio: 0.70
   val_ratio: 0.15
@@ -13,7 +13,7 @@ model:
   n_encoder_layers: 6
   n_decoder_layers: 2
   dropout: 0.3
-  n_channels: 13
+  n_channels: 8
 pretrain:
   epochs: 100
   batch_size: 64
