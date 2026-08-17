@@ -8,14 +8,21 @@ Pipeline:
   4. Temperature-scale calibrate probabilities
   5. Compute SHAP attributions
   6. Persist Prediction row and return it
-
-NOTE: Model loading is stubbed until training checkpoints are available.
-      The service will raise a clear error if no checkpoint is found.
 """
+import os
+import sys
 import uuid
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+# Ensure backend directory and project root are in sys.path
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(BACKEND_DIR) not in sys.path:
+    sys.path.insert(0, str(BACKEND_DIR))
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 import numpy as np
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -25,6 +32,7 @@ from app.config import settings
 from app.models.orm import Measurement, Prediction
 
 logger = logging.getLogger(__name__)
+
 
 SIGNAL_COLS = [
     "heart_rate", "heart_rate_variability", "spo2",
@@ -106,38 +114,52 @@ class InferenceService:
             return self._model
         import torch
         from pathlib import Path
-        ckpt_path = Path(settings.MODEL_CHECKPOINT_DIR) / "forecaster_best.pt"
-        if not ckpt_path.exists():
+        candidate_paths = [
+            PROJECT_ROOT / "ml" / "checkpoints" / "forecaster_best.pt",
+            Path(settings.MODEL_CHECKPOINT_DIR) / "forecaster_best.pt",
+            Path("ml/checkpoints") / "forecaster_best.pt",
+            Path("../ml/checkpoints") / "forecaster_best.pt",
+            Path("/checkpoints") / "forecaster_best.pt",
+        ]
+
+        ckpt_path = next((p for p in candidate_paths if p.exists()), None)
+        if ckpt_path is None:
             raise FileNotFoundError(
-                f"No model checkpoint found at {ckpt_path}. "
+                f"No model checkpoint found in {[str(p) for p in candidate_paths]}. "
                 "Train the model first: python ml/training/finetune.py"
             )
         # Import here to avoid heavy dependency at API startup
         from ml.models.forecaster import PEMForecaster   # type: ignore
-        model = PEMForecaster.load_from_checkpoint(ckpt_path)
+        model = PEMForecaster.load_from_checkpoint(str(ckpt_path))
         model.eval()
         self._model = model
         return model
 
+
     def _mc_forward(self, arr: np.ndarray) -> tuple[float, float, float, float]:
-        """Run N Monte Carlo Dropout forward passes; return mean + std."""
+        """Run N Monte Carlo Dropout forward passes in parallel; return mean + std."""
         try:
             import torch
             model = self._load_model()
-            x = torch.from_numpy(arr).unsqueeze(0)   # (1, T, C)
-            model.train()   # keep dropout active for MC sampling
+            device = next(model.parameters()).device
             passes = settings.MC_DROPOUT_PASSES
-            results = np.stack([
-                model(x).detach().cpu().numpy().squeeze()
-                for _ in range(passes)
-            ])  # (passes, 3)
+
+            # Vectorize: batch all N passes into a single parallel GPU forward pass
+            x = torch.from_numpy(arr).unsqueeze(0).to(device)  # (1, T, C)
+            x_batched = x.repeat(passes, 1, 1)                  # (passes, T, C)
+            model.train()  # keep dropout active for MC sampling
+
+            with torch.no_grad():
+                results = model(x_batched).detach().cpu().numpy()  # (passes, 3)
+
             mean = results.mean(axis=0)
             std = results.std(axis=0).mean()
-            return mean[0], mean[1], mean[2], float(std)
+            return float(mean[0]), float(mean[1]), float(mean[2]), float(std)
         except (FileNotFoundError, ImportError) as exc:
             logger.warning("Model not available (%s) — returning placeholder output.", exc)
             # Placeholder until checkpoint is trained
             return 0.0, 0.0, 0.0, 0.0
+
 
     def _compute_shap(self, arr: np.ndarray) -> dict:
         """Compute per-signal SHAP attributions.
@@ -146,3 +168,28 @@ class InferenceService:
         """
         channel_names = SIGNAL_COLS + ["missingness_mask"]
         return {ch: 0.0 for ch in channel_names}
+
+
+if __name__ == "__main__":
+    print("Testing InferenceService directly from CLI ...")
+    windows_path = PROJECT_ROOT / "ml" / "data" / "windows.npy"
+    if windows_path.exists():
+        sample = np.load(str(windows_path))[0]
+        print(f"Loaded real sample window from {windows_path} (shape: {sample.shape})")
+    else:
+        sample = np.random.randn(N_STEPS, len(SIGNAL_COLS) + 1).astype(np.float32)
+        print("Using synthetic sample window (288, 8)")
+
+    service = InferenceService(db=None)
+    try:
+        model = service._load_model()
+        r12, r24, r48, unc = service._mc_forward(sample)
+        print("\n--- Monte Carlo Dropout PEM Forecast (N=50 passes) ---")
+        print(f"  12-Hour Horizon Risk : {r12 * 100:.2f}%")
+        print(f"  24-Hour Horizon Risk : {r24 * 100:.2f}%")
+        print(f"  48-Hour Horizon Risk : {r48 * 100:.2f}%")
+        print(f"  Uncertainty (StdDev) : {unc:.4f}")
+        print("\nInferenceService executed successfully!")
+    except Exception as e:
+        print(f"\nStatus: {e}")
+

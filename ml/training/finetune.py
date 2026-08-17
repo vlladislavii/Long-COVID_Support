@@ -1,7 +1,16 @@
 import os
+import sys
+from pathlib import Path
+
+# Ensure project root is in sys.path for direct script execution
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import torch
 import torch.nn as nn
 import hydra
+from hydra.utils import to_absolute_path
 from omegaconf import DictConfig
 from torch.utils.data import DataLoader
 import numpy as np
@@ -11,18 +20,40 @@ from ml.models.forecaster import PEMForecaster
 from ml.data.dataset import LongCOVIDDataset, create_splits
 from ml.evaluation.metrics import compute_pr_auc
 
+
 @hydra.main(version_base="1.3", config_path="../configs", config_name="default")
 def main(cfg: DictConfig):
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     
-    if not os.path.exists('data/windows.npy') or not os.path.exists('data/labels.npy'):
-        print("Data files not found.")
+    if device.type == 'cuda':
+        torch.set_float32_matmul_precision('high')
+        torch.backends.cudnn.benchmark = True
+        
+    # Robust data path resolution
+    data_dir_candidates = [
+        to_absolute_path('ml/data'),
+        to_absolute_path('data'),
+        str(Path(__file__).resolve().parents[1] / 'data'),
+    ]
+    data_dir = None
+    for d in data_dir_candidates:
+        if os.path.exists(os.path.join(d, 'windows.npy')) and os.path.exists(os.path.join(d, 'labels.npy')):
+            data_dir = d
+            break
+            
+    if data_dir is None:
+        print("Error: Data files (windows.npy, labels.npy) not found in ml/data/.")
+        print("Please run data preprocessing first: python ml/data/ingest.py")
         return
         
-    windows = np.load('data/windows.npy')
-    labels = np.load('data/labels.npy')
+    print(f"Loading datasets from {data_dir} ...")
+    windows = np.load(os.path.join(data_dir, 'windows.npy'))
+    labels = np.load(os.path.join(data_dir, 'labels.npy'))
     
-    train_ds, val_ds, _ = create_splits(windows, labels, cfg.data.train_ratio, cfg.data.val_ratio)
+    # Preload splits directly into GPU VRAM if CUDA is available
+    if device.type == 'cuda':
+        print(f"Preloading splits into GPU VRAM ...")
+    train_ds, val_ds, _ = create_splits(windows, labels, cfg.data.train_ratio, cfg.data.val_ratio, device=device if device.type == 'cuda' else None)
     train_loader = DataLoader(train_ds, batch_size=cfg.finetune.batch_size, shuffle=True)
     val_loader = DataLoader(val_ds, batch_size=cfg.finetune.batch_size, shuffle=False)
     
@@ -35,41 +66,58 @@ def main(cfg: DictConfig):
         dropout=cfg.model.dropout,
         mask_ratio=cfg.data.mask_ratio
     )
-    pretrain_path = os.path.join(cfg.pretrain.checkpoint_dir, 'pretrain_best.pt')
+    
+    checkpoint_dir = str(ROOT / "ml" / cfg.finetune.checkpoint_dir)
+    os.makedirs(checkpoint_dir, exist_ok=True)
+    
+    pretrain_path = os.path.join(checkpoint_dir, 'pretrain_best.pt')
+
     if os.path.exists(pretrain_path):
         backbone.load_state_dict(torch.load(pretrain_path, map_location='cpu'))
+        print(f"Loaded pretrained backbone from {pretrain_path}")
+    else:
+        print(f"Notice: Pretrained checkpoint not found at {pretrain_path}. Training from scratch.")
         
     model = PEMForecaster(backbone, n_frozen_layers=cfg.finetune.n_frozen_layers).to(device)
     
     pos_weight = torch.tensor([9.0, 9.0, 9.0]).to(device)
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
     
-    optimizer = torch.optim.AdamW(filter(lambda p: p.requires_grad, model.parameters()), lr=cfg.finetune.lr)
+    optimizer = torch.optim.AdamW(filter(lambda p: p.requires_grad, model.parameters()), lr=cfg.finetune.lr, fused=(device.type == 'cuda'))
+    scaler = torch.amp.GradScaler('cuda', enabled=(device.type == 'cuda'))
+
     
     best_val_pr = 0.0
     patience_counter = 0
-    os.makedirs(cfg.finetune.checkpoint_dir, exist_ok=True)
     
     for epoch in range(cfg.finetune.epochs):
         model.train()
         train_loss = 0
         for x, y in tqdm(train_loader, desc=f"Epoch {epoch+1}"):
-            x, y = x.to(device), y.to(device)
+            if x.device != device:
+                x, y = x.to(device), y.to(device)
+                
             optimizer.zero_grad()
-            out = model(x)
-            loss = criterion(out, y)
-            loss.backward()
-            optimizer.step()
+            with torch.amp.autocast(device_type=device.type, dtype=torch.float16, enabled=(device.type == 'cuda')):
+                out = model(x)
+                loss = criterion(out, y)
+                
+            scaler.scale(loss).backward()
+            scaler.step(optimizer)
+            scaler.update()
+            
             train_loss += loss.item()
             
         model.eval()
         val_preds, val_labels = [], []
         with torch.no_grad():
-            for x, y in val_loader:
-                x, y = x.to(device), y.to(device)
-                out = model(x)
-                val_preds.append(out.cpu().numpy())
-                val_labels.append(y.cpu().numpy())
+            with torch.amp.autocast(device_type=device.type, dtype=torch.float16, enabled=(device.type == 'cuda')):
+                for x, y in val_loader:
+                    if x.device != device:
+                        x, y = x.to(device), y.to(device)
+                    out = model(x)
+                    val_preds.append(out.float().cpu().numpy())
+                    val_labels.append(y.float().cpu().numpy())
                 
         val_preds = np.vstack(val_preds)
         val_labels = np.vstack(val_labels)
@@ -80,7 +128,9 @@ def main(cfg: DictConfig):
         if val_pr > best_val_pr:
             best_val_pr = val_pr
             patience_counter = 0
-            model.save_checkpoint(os.path.join(cfg.finetune.checkpoint_dir, 'forecaster_best.pt'))
+            out_ckpt = os.path.join(checkpoint_dir, 'forecaster_best.pt')
+            model.save_checkpoint(out_ckpt)
+            print(f"  Saved best forecaster model to {out_ckpt}")
         else:
             patience_counter += 1
             if patience_counter >= cfg.finetune.early_stopping_patience:
@@ -89,3 +139,5 @@ def main(cfg: DictConfig):
 
 if __name__ == '__main__':
     main()
+
+

@@ -1,4 +1,12 @@
 import os
+import sys
+from pathlib import Path
+
+# Ensure project root is in sys.path for direct script execution
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 import flwr as fl
 import torch
 import numpy as np
@@ -7,6 +15,7 @@ from opacus import PrivacyEngine
 from ml.models.patch_tst import PatchTSTMAE
 import hydra
 from omegaconf import DictConfig
+
 
 class LongCOVIDClient(fl.client.NumPyClient):
     def __init__(self, model, dataloader, epochs, noise_multiplier, max_grad_norm):

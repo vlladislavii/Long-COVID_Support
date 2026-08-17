@@ -16,14 +16,14 @@ model:
   n_channels: 8
 pretrain:
   epochs: 100
-  batch_size: 64
-  lr: 1e-3
+  batch_size: 512
+  lr: 2e-3
   warmup_epochs: 5
   checkpoint_dir: checkpoints
 finetune:
   epochs: 50
-  batch_size: 32
-  lr: 1e-4
+  batch_size: 256
+  lr: 5e-4
   early_stopping_patience: 10
   checkpoint_dir: checkpoints
   n_frozen_layers: 4
