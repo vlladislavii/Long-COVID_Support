@@ -80,24 +80,52 @@ class InferenceService:
 
     def _preprocess(self, rows: list[Measurement]) -> np.ndarray:
         """Build a (N_STEPS, n_channels) numpy array from raw DB rows.
-
-        Gaps are filled with NaN and flagged via the missingness channel.
-        Per-patient z-score normalisation is applied per channel.
-        Full implementation lives in ml/data/preprocess.py — this is the
-        inference-time mirror that must stay in sync with training transforms.
+        Uses Pandas to resample and applies the same normaliser used in training.
         """
-        # Build a time-indexed dict
-        data = {SIGNAL_COLS[i]: np.full(N_STEPS, np.nan) for i in range(len(SIGNAL_COLS))}
-        for row in rows:
-            # Map row.time → step index (0-based)
-            # Placeholder: real implementation uses pandas resampling
-            pass
-
-        # Stack channels; replace NaN with 0 for now (full imputation in ml/)
-        arr = np.stack([data[c] for c in SIGNAL_COLS], axis=-1)   # (N_STEPS, 7)
-        missingness = np.isnan(arr).any(axis=-1, keepdims=True).astype(np.float32)
-        arr = np.nan_to_num(arr, nan=0.0)
-        arr = np.concatenate([arr, missingness], axis=-1)          # (N_STEPS, 8)
+        import pandas as pd
+        from ml.data.preprocess import resample_patient, PatientNormalizer, SIGNAL_COLS
+        
+        # 1. Convert database rows into a Pandas DataFrame
+        data_dicts = []
+        for r in rows:
+            data_dicts.append({
+                'patient_id': str(r.patient_id),
+                'time': r.time,
+                'heart_rate': r.heart_rate,
+                'heart_rate_variability': r.heart_rate_variability,
+                'spo2': r.spo2,
+                'respirations_per_minute': r.respirations_per_minute,
+                'steps': r.steps,
+                'distance': r.distance,
+                'body_battery': r.body_battery
+            })
+        
+        df = pd.DataFrame(data_dicts)
+        
+        # 2. Resample to strict 5-minute windows (fills missing times with NaN)
+        df_resampled = resample_patient(df, step_minutes=STEP_MINUTES)
+        
+        # Ensure we have exactly N_STEPS (288). Keep the last 288 if longer, or pad if shorter.
+        if len(df_resampled) > N_STEPS:
+            df_resampled = df_resampled.iloc[-N_STEPS:]
+        elif len(df_resampled) < N_STEPS:
+            pad_length = N_STEPS - len(df_resampled)
+            pad_df = pd.DataFrame(index=range(pad_length), columns=df_resampled.columns)
+            df_resampled = pd.concat([pad_df, df_resampled], ignore_index=True)
+            
+        # 3. Apply the pre-trained normalisation (Z-scoring)
+        import os
+        normalizer_path = os.path.join("ml", "data", "normalizer.pkl")
+        if os.path.exists(normalizer_path):
+            normalizer = PatientNormalizer()
+            normalizer.load(normalizer_path)
+            df_resampled = normalizer.transform(df_resampled)
+            
+        # 4. Extract numpy array and add missingness mask channel
+        missingness = df_resampled[SIGNAL_COLS].isna().any(axis=1).astype(float).values
+        arr = df_resampled[SIGNAL_COLS].fillna(0.0).values
+        arr = np.concatenate([arr, missingness[:, None]], axis=1)
+        
         return arr.astype(np.float32)
 
     def _load_model(self):

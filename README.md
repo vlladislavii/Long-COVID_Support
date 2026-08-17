@@ -1,4 +1,4 @@
-# Long-COVID Digital Phenotyping Platform
+ s# Long-COVID Digital Phenotyping Platform
 
 > **Research & Decision-Support Tool** — Not an autonomous diagnostic system.
 
@@ -13,25 +13,28 @@ long-covid-platform/
 ├── mobile/      # Expo React Native patient app
 ├── backend/     # FastAPI REST API + inference service
 ├── ml/          # PyTorch training: PatchTST MAE + federated learning
-├── db/          # TimescaleDB schema + Alembic migrations
-└── docker-compose.yml
+└── db/          # PostgreSQL schema
 ```
 
 ## Quick Start
 
 ### Prerequisites
-- Docker & Docker Compose
 - Python 3.11+
 - Node.js 20+ & npm
+- Free Supabase Account (for PostgreSQL database)
 
-### 1. Start the database + backend
-```bash
-docker compose up -d
-```
+### 1. Database Setup
+Run the SQL from `db/init.sql` directly in your Supabase SQL Editor.
+Add your Supabase connection string to `backend/.env` (e.g. `DATABASE_URL=postgresql+asyncpg://...`).
 
-### 2. Run DB migrations
+### 2. Start the Backend & Seed Data
 ```bash
-docker compose run --rm alembic
+cd backend
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+python scripts/seed_db.py            # Populate DB with dummy data
+uvicorn app.main:app --reload        # Start FastAPI on port 8000
 ```
 
 ### 3. Train the model (requires dataset)
@@ -61,11 +64,10 @@ npx expo start
 | Mobile | Expo React Native |
 | Backend | FastAPI + Python 3.11 |
 | ML | PyTorch · PatchTST MAE |
-| Database | PostgreSQL 16 + TimescaleDB |
+| Database | Supabase PostgreSQL |
 | Federated Learning | Flower (flwr) + Differential Privacy |
 | Uncertainty | Monte Carlo Dropout |
 | Interpretability | SHAP + Attention heatmaps |
-| Deployment | Docker Compose |
 
 ## Evaluation Metrics
 AUROC · PR-AUC · Calibration (ECE) · Forecast Horizon · False Alarm Rate · Subgroup Analysis · SHAP Feature Importance

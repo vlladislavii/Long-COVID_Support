@@ -27,8 +27,8 @@
 | Foundation Model Architecture | PatchTST-style Masked Autoencoder |
 | Uncertainty Estimation | Monte Carlo (MC) Dropout |
 | Interpretability | SHAP values + Attention heatmaps |
-| Database | PostgreSQL + TimescaleDB |
-| Deployment | Docker Compose (local) |
+| Database | Supabase PostgreSQL |
+| Deployment | Local Python Environments (No Docker) |
 | Federated Learning | Flower (flwr) — FedAvg + Differential Privacy noise |
 
 ---
@@ -93,15 +93,14 @@ long-covid-platform/
 │   └── requirements.txt
 │
 ├── db/
-│   ├── migrations/                 # Alembic migrations
-│   └── init.sql                    # TimescaleDB hypertable setup
+│   └── init.sql                    # Supabase PostgreSQL schema
 │
-└── docker-compose.yml
+└── FRONTEND.md                     # Detailed Mobile App Specification
 ```
 
 ---
 
-## Database Schema (TimescaleDB)
+## Database Schema (Supabase PostgreSQL)
 
 ### `patients` table
 ```sql
@@ -110,9 +109,9 @@ age INT, sex TEXT, onset_date DATE, severity_cluster TEXT
 created_at TIMESTAMPTZ
 ```
 
-### `measurements` hypertable (partitioned by time)
+### `measurements` table
 ```sql
-time             TIMESTAMPTZ NOT NULL   -- TimescaleDB partition key
+time             TIMESTAMPTZ NOT NULL
 patient_id       UUID REFERENCES patients
 heart_rate       FLOAT          -- bpm
 hrv_rmssd        FLOAT          -- ms (RMSSD)
@@ -339,7 +338,7 @@ Sigmoid → [B, 3] risk scores ∈ [0, 1]
 
 ### Inference Service (`backend/app/services/inference.py`)
 1. Load pre-trained + fine-tuned patient model from disk (or model registry).
-2. Retrieve last 24h of measurements from TimescaleDB.
+2. Retrieve last 24h of measurements from Supabase PostgreSQL.
 3. Run preprocessing pipeline (same transforms as training — no train/test leakage).
 4. Run MC Dropout (N=50) → mean risk + uncertainty.
 5. Run temperature scaling calibration.
@@ -455,34 +454,21 @@ All 7 experiments below are **fully in scope**.
 
 ---
 
-## Phase 7 — Docker Compose Deployment
+## Phase 7 — Deployment Setup (Supabase & Local)
 
-```yaml
-# docker-compose.yml (sketch)
-services:
-  db:
-    image: timescale/timescaledb:latest-pg16
-    environment:
-      POSTGRES_DB: longcovid
-      POSTGRES_USER: ...
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+```bash
+# Backend local execution (in /backend)
+python -m venv venv
+.\venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload
 
-  backend:
-    build: ./backend
-    ports: ["8000:8000"]
-    depends_on: [db]
-    volumes:
-      - ./ml/checkpoints:/checkpoints   # Trained model weights
-
-  alembic:
-    build: ./backend
-    command: alembic upgrade head
-    depends_on: [db]
+# Mobile local execution (in /mobile)
+npm install
+npx expo start
 ```
 
-> The **mobile app** runs locally via `npx expo start` (Expo Go / dev build). No containerisation needed during development.
+> The database is hosted on **Supabase Cloud**, eliminating the need for local Docker containers or TimescaleDB extensions.
 
 ---
 
@@ -493,7 +479,7 @@ gantt
     title Long-COVID Platform — Development Timeline
     dateFormat  YYYY-MM-DD
     section Phase 1 — Data
-    DB schema & TimescaleDB setup     :p1a, 2026-08-14, 3d
+    Supabase DB schema setup          :p1a, 2026-08-14, 3d
     Preprocessing & imputation pipeline :p1b, after p1a, 4d
     PyTorch Dataset class             :p1c, after p1b, 2d
 
@@ -510,7 +496,7 @@ gantt
     section Phase 4 — Backend
     FastAPI routes + DB integration   :p4a, after p1c, 5d
     Inference service                 :p4b, after p3c, 3d
-    Docker Compose setup              :p4c, after p4b, 2d
+    Local Execution Setup             :p4c, after p4b, 2d
 
     section Phase 5 — Mobile
     Expo project scaffold + nav       :p5a, after p4a, 2d
@@ -543,7 +529,6 @@ gantt
 - [ ] `ml/` — Fully trained PatchTST MAE + personalised forecasting model with checkpoints
 - [ ] `backend/` — FastAPI service with all endpoints, inference + SHAP
 - [ ] `mobile/` — Expo RN app with Dashboard, Symptom Log, Insights
-- [ ] `db/` — TimescaleDB schema + Alembic migrations
-- [ ] `docker-compose.yml` — One-command local stack launch
+- [ ] `db/` — Supabase PostgreSQL schema
 - [ ] `ml/evaluation/` — All experiment scripts (AUROC, PR-AUC, ECE, horizon, subgroup)
 - [ ] Research report appendix — calibration curves, SHAP plots, horizon analysis charts
