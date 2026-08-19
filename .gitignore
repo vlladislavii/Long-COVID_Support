@@ -12,7 +12,7 @@ build/
 .venv/
 venv/
 env/
-backend/.env
+.env
 *.env
 
 # PyTorch / ML
