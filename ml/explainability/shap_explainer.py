@@ -9,13 +9,21 @@ class SHAPExplainer:
     def __init__(self, model, background_data):
         self.model = model
         self.model.eval()
-        self.explainer = shap.DeepExplainer(self.model, background_data)
+        self.explainer = shap.GradientExplainer(self.model, background_data)
         
     def explain(self, x: torch.Tensor) -> dict[str, float]:
         shap_values = self.explainer.shap_values(x)
         if isinstance(shap_values, list):
-            shap_values = np.mean([np.abs(sv) for sv in shap_values], axis=0)
-        mean_abs_shap = np.abs(shap_values).mean(axis=(0, 1))
+            shap_values = np.array([np.abs(sv) for sv in shap_values]) # shape (3, B, T, C)
+            shap_values = shap_values.mean(axis=0) # shape (B, T, C)
+        
+        # shap_values shape from PyTorch GradientExplainer is (B, T, C, num_outputs)
+        # We want to mean over B(0), T(1), and num_outputs(3) to get C(2)
+        if len(shap_values.shape) == 4:
+            mean_abs_shap = np.abs(shap_values).mean(axis=(0, 1, 3))
+        else:
+            # fallback
+            mean_abs_shap = np.abs(shap_values).mean(axis=tuple(i for i in range(len(shap_values.shape)) if i != 2))
         
         cols = SIGNAL_COLS + ['missingness_mask']
         return {cols[i]: float(mean_abs_shap[i]) for i in range(len(cols))}

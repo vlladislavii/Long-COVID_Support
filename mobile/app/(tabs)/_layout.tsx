@@ -53,6 +53,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => (
             <TabIcon label="◉" color={color} />
           ),
+          headerRight: () => <LogoutButton />,
         }}
       />
       <Tabs.Screen
@@ -83,4 +84,15 @@ export default function TabLayout() {
 function TabIcon({ label, color }: { label: string; color: string }) {
   const { Text } = require('react-native');
   return <Text style={{ fontSize: 20, color }}>{label}</Text>;
+}
+
+function LogoutButton() {
+  const { TouchableOpacity, Text } = require('react-native');
+  const { useAuth } = require('../../hooks/useAuth');
+  const { logout } = useAuth();
+  return (
+    <TouchableOpacity onPress={logout} style={{ marginRight: 16 }}>
+      <Text style={{ color: COLORS.primary, fontWeight: '600' }}>Logout</Text>
+    </TouchableOpacity>
+  );
 }

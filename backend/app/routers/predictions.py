@@ -4,8 +4,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.db import get_db
-from app.models.orm import Prediction, Anomaly
-from app.schemas.schemas import PredictionRead, AnomalyRead
+from app.models.orm import Prediction
+from app.schemas.schemas import PredictionRead
 from app.services.inference import InferenceService
 
 router = APIRouter(prefix="/predictions", tags=["predictions"])
@@ -55,19 +55,3 @@ async def get_shap(patient_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     if not pred or not pred.shap_values:
         raise HTTPException(status_code=404, detail="No SHAP values found")
     return pred.shap_values
-
-
-@router.get("/{patient_id}/anomalies", response_model=list[AnomalyRead], tags=["anomalies"])
-async def get_anomalies(
-    patient_id: uuid.UUID,
-    limit: int = Query(20, le=200),
-    db: AsyncSession = Depends(get_db),
-):
-    """Return detected physiological anomalies for a patient."""
-    result = await db.execute(
-        select(Anomaly)
-        .where(Anomaly.patient_id == patient_id)
-        .order_by(Anomaly.detected_at.desc())
-        .limit(limit)
-    )
-    return result.scalars().all()

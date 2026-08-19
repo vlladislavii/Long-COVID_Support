@@ -12,9 +12,7 @@ import { ForecastChart } from '../../components/ForecastChart';
 import { AnomalyAlert } from '../../components/AnomalyAlert';
 import { usePredictions } from '../../hooks/usePredictions';
 import { useAnomalies } from '../../hooks/useAnomalies';
-
-// Hardcoded for now — in a real app this comes from auth/context
-const PATIENT_ID = 'f0f65e96-ba24-477a-8f6e-a639499916a5';
+import { useAuth } from '../../hooks/useAuth';
 
 const COLORS = {
   primary: '#2D8A4E',
@@ -27,8 +25,9 @@ const COLORS = {
 };
 
 export default function DashboardScreen() {
-  const { predictions, isLoading, refetch } = usePredictions(PATIENT_ID);
-  const { anomalies } = useAnomalies(PATIENT_ID);
+  const { patientId } = useAuth();
+  const { predictions, isLoading, refetch } = usePredictions(patientId || '');
+  const { anomalies } = useAnomalies(patientId || '');
   const [refreshing, setRefreshing] = useState(false);
 
   const latestPrediction = predictions?.[0];

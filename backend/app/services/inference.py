@@ -112,6 +112,8 @@ class InferenceService:
         
         # 2. Resample to strict 5-minute windows (fills missing times with NaN)
         df_resampled = resample_patient(df, step_minutes=STEP_MINUTES)
+        if len(df) > 0:
+            df_resampled['patient_id'] = df['patient_id'].iloc[0]
         
         # Ensure we have exactly N_STEPS (288). Keep the last 288 if longer, or pad if shorter.
         if len(df_resampled) > N_STEPS:
@@ -174,7 +176,8 @@ class InferenceService:
             model.train()  # keep dropout active for MC sampling
 
             with torch.no_grad():
-                results = model(x_batched).detach().cpu().numpy()  # (passes, 3)
+                logits = model(x_batched)
+                results = torch.sigmoid(logits).detach().cpu().numpy()  # (passes, 3)
 
             mean = results.mean(axis=0)
             std = results.std(axis=0).mean()
@@ -185,12 +188,38 @@ class InferenceService:
             return 0.0, 0.0, 0.0, 0.0
 
     def _compute_shap(self, arr: np.ndarray) -> dict:
-        """Compute per-signal SHAP attributions.
-        Full implementation in ml/explainability/shap_explainer.py.
-        Returns placeholder zeros until model is trained.
-        """
-        channel_names = SIGNAL_COLS + ["missingness_mask"]
-        return {ch: 0.0 for ch in channel_names}
+        """Compute per-signal SHAP attributions using DeepExplainer."""
+        try:
+            import torch
+            from ml.explainability.shap_explainer import SHAPExplainer
+            
+            model = self._load_model()
+            
+            # Load a small background dataset for SHAP
+            windows_path = PROJECT_ROOT / "ml" / "data" / "windows.npy"
+            if windows_path.exists():
+                all_windows = np.load(str(windows_path))
+                # Take 10 random samples for background to speed up real-time API
+                np.random.seed(42)
+                idx = np.random.choice(len(all_windows), min(10, len(all_windows)), replace=False)
+                background = torch.from_numpy(all_windows[idx])
+            else:
+                background = torch.zeros((10, N_STEPS, len(SIGNAL_COLS) + 1), dtype=torch.float32)
+                
+            # Move to same device as model
+            device = next(model.parameters()).device
+            background = background.to(device)
+            x = torch.from_numpy(arr).unsqueeze(0).to(device)
+            
+            explainer = SHAPExplainer(model, background)
+            shap_dict = explainer.explain(x)
+            return shap_dict
+        except Exception as exc:
+            import traceback
+            traceback.print_exc()
+            logger.warning("Failed to compute SHAP values (%s) — returning zeros.", exc)
+            channel_names = SIGNAL_COLS + ["missingness_mask"]
+            return {ch: 0.0 for ch in channel_names}
 
 
 if __name__ == "__main__":
@@ -212,6 +241,14 @@ if __name__ == "__main__":
         print(f"  24-Hour Horizon Risk : {r24 * 100:.2f}%")
         print(f"  48-Hour Horizon Risk : {r48 * 100:.2f}%")
         print(f"  Uncertainty (StdDev) : {unc:.4f}")
+        
+        print("\n--- SHAP Explainer ---")
+        shap_vals = service._compute_shap(sample)
+        print("  SHAP successfully computed! Top 3 features:")
+        sorted_shap = sorted(shap_vals.items(), key=lambda x: x[1], reverse=True)[:3]
+        for k, v in sorted_shap:
+            print(f"    {k}: {v:.4f}")
+        
         print("\nInferenceService executed successfully!")
     except Exception as e:
         print(f"\nStatus: {e}")

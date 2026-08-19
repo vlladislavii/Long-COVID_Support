@@ -31,21 +31,8 @@ export interface ShapValues {
   [feature: string]: number;
 }
 
-export interface Anomaly {
-  id: string;
-  patient_id: string;
-  detected_at: string;
-  signal: string;
-  anomaly_score: number;
-  threshold: number;
-  is_confirmed: boolean;
-}
-
 export interface SymptomLogPayload {
   patient_id: string;
-  fatigue: number;
-  pain: number;
-  brain_fog: number;
   pem_event: boolean;
   notes?: string;
 }
@@ -62,6 +49,6 @@ export const createPatient = (data: Partial<Patient>) => api.post<Patient>('/pat
 export const getPredictions = (patient_id: string) => api.get<Prediction[]>(`/predictions/${patient_id}`);
 export const triggerInference = (patient_id: string) => api.post(`/predictions/run/${patient_id}`);
 export const getShapValues = (patient_id: string) => api.get<ShapValues>(`/predictions/${patient_id}/shap`);
-export const getAnomalies = (patient_id: string) => api.get<Anomaly[]>(`/predictions/${patient_id}/anomalies`);
+
 export const createSymptomLog = (data: SymptomLogPayload) => api.post('/symptoms/', data);
 export const getMeasurements = (patient_id: string) => api.get<Measurement[]>(`/measurements/${patient_id}`);

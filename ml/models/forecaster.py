@@ -29,8 +29,7 @@ class PEMForecaster(nn.Module):
             nn.Linear(d_model, 64),
             nn.ReLU(),
             nn.Dropout(p=0.3),
-            nn.Linear(64, 3),
-            nn.Sigmoid()
+            nn.Linear(64, 3)
         )
         
     def forward(self, x: torch.Tensor) -> torch.Tensor:

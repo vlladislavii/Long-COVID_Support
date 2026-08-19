@@ -13,9 +13,7 @@ import {
 } from 'react-native';
 import { SymptomSlider } from '../../components/SymptomSlider';
 import { useSymptoms } from '../../hooks/useSymptoms';
-
-// Hardcoded for now — in a real app this comes from auth/context
-const PATIENT_ID = 'f0f65e96-ba24-477a-8f6e-a639499916a5';
+import { useAuth } from '../../hooks/useAuth';
 
 const COLORS = {
   primary: '#2D8A4E',
@@ -29,30 +27,19 @@ const COLORS = {
 };
 
 export default function SymptomsScreen() {
-  const [fatigue, setFatigue] = useState(0);
-  const [pain, setPain] = useState(0);
-  const [brainFog, setBrainFog] = useState(0);
+  const { patientId } = useAuth();
   const [pemEvent, setPemEvent] = useState(false);
   const [notes, setNotes] = useState('');
 
   const { submitSymptoms, isSubmitting, success } = useSymptoms();
 
   const handleSubmit = async () => {
+    if (!patientId) return;
     await submitSymptoms({
-      patient_id: PATIENT_ID,
-      fatigue,
-      pain,
-      brain_fog: brainFog,
+      patient_id: patientId,
       pem_event: pemEvent,
       notes: notes.trim() || undefined,
     });
-
-    // Reset form
-    setFatigue(0);
-    setPain(0);
-    setBrainFog(0);
-    setPemEvent(false);
-    setNotes('');
 
     Alert.alert(
       'Logged Successfully',
@@ -79,32 +66,6 @@ export default function SymptomsScreen() {
           Your daily check-in helps the AI learn your personal patterns.
         </Text>
 
-        {/* Sliders */}
-        <View style={styles.slidersCard}>
-          <SymptomSlider
-            label="Fatigue"
-            value={fatigue}
-            onValueChange={setFatigue}
-            minLabel="Energised"
-            maxLabel="Exhausted"
-          />
-          <View style={styles.divider} />
-          <SymptomSlider
-            label="Pain"
-            value={pain}
-            onValueChange={setPain}
-            minLabel="No pain"
-            maxLabel="Severe"
-          />
-          <View style={styles.divider} />
-          <SymptomSlider
-            label="Brain Fog"
-            value={brainFog}
-            onValueChange={setBrainFog}
-            minLabel="Clear headed"
-            maxLabel="Cannot concentrate"
-          />
-        </View>
 
         {/* PEM Toggle */}
         <View style={styles.pemCard}>

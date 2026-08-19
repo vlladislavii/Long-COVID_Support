@@ -8,6 +8,17 @@ from sqlalchemy.sql import func
 from app.db import Base
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    username: Mapped[str] = mapped_column(String(50), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    patient_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("patients.id"))
+
+    patient: Mapped["Patient"] = relationship(back_populates="user")
+
+
 class Patient(Base):
     __tablename__ = "patients"
 
@@ -18,10 +29,10 @@ class Patient(Base):
     severity_cluster: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    user: Mapped["User"] = relationship(back_populates="patient")
     measurements: Mapped[list["Measurement"]] = relationship(back_populates="patient")
     symptoms: Mapped[list["Symptom"]] = relationship(back_populates="patient")
     predictions: Mapped[list["Prediction"]] = relationship(back_populates="patient")
-    anomalies: Mapped[list["Anomaly"]] = relationship(back_populates="patient")
 
 
 class Measurement(Base):
@@ -48,12 +59,8 @@ class Symptom(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     patient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("patients.id"))
     reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    fatigue: Mapped[int | None] = mapped_column(SmallInteger)
-    pain: Mapped[int | None] = mapped_column(SmallInteger)
-    brain_fog: Mapped[int | None] = mapped_column(SmallInteger)
     pem_event: Mapped[bool] = mapped_column(Boolean, default=False)
     notes: Mapped[str | None] = mapped_column(Text)
-
     patient: Mapped["Patient"] = relationship(back_populates="symptoms")
 
 
@@ -71,17 +78,3 @@ class Prediction(Base):
     shap_values: Mapped[dict | None] = mapped_column(JSONB)
 
     patient: Mapped["Patient"] = relationship(back_populates="predictions")
-
-
-class Anomaly(Base):
-    __tablename__ = "anomalies"
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    patient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("patients.id"))
-    detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    signal: Mapped[str | None] = mapped_column(String(64))
-    anomaly_score: Mapped[float | None] = mapped_column(Float)
-    threshold: Mapped[float | None] = mapped_column(Float)
-    is_confirmed: Mapped[bool | None] = mapped_column(Boolean)
-
-    patient: Mapped["Patient"] = relationship(back_populates="anomalies")

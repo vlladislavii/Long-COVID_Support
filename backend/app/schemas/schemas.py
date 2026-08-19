@@ -3,6 +3,24 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field, ConfigDict
 
 
+# ── Users ──────────────────────────────────────────────────────────────────────
+
+class UserRegister(BaseModel):
+    username: str = Field(..., min_length=3)
+    password: str = Field(..., min_length=6)
+    age: int | None = Field(None, ge=1, le=120)
+    sex: str | None = Field(None, pattern="^(male|female|other)$")
+
+class UserLogin(BaseModel):
+    username: str
+    password: str
+
+class UserRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    username: str
+    patient_id: uuid.UUID | None
+
 # ── Patients ──────────────────────────────────────────────────────────────────
 
 class PatientCreate(BaseModel):
@@ -45,9 +63,6 @@ class MeasurementRead(MeasurementCreate):
 
 class SymptomCreate(BaseModel):
     patient_id: uuid.UUID
-    fatigue: int | None = Field(None, ge=0, le=10)
-    pain: int | None = Field(None, ge=0, le=10)
-    brain_fog: int | None = Field(None, ge=0, le=10)
     pem_event: bool = False
     notes: str | None = None
 
@@ -61,7 +76,7 @@ class SymptomRead(SymptomCreate):
 # ── Predictions ───────────────────────────────────────────────────────────────
 
 class PredictionRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
     id: uuid.UUID
     patient_id: uuid.UUID
     predicted_at: datetime
@@ -71,16 +86,3 @@ class PredictionRead(BaseModel):
     uncertainty: float | None
     model_version: str | None
     shap_values: dict | None
-
-
-# ── Anomalies ─────────────────────────────────────────────────────────────────
-
-class AnomalyRead(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-    id: uuid.UUID
-    patient_id: uuid.UUID
-    detected_at: datetime
-    signal: str | None
-    anomaly_score: float | None
-    threshold: float | None
-    is_confirmed: bool | None
