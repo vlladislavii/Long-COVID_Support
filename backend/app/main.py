@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import patients, measurements, symptoms, predictions, auth
+from app.routers import patients, measurements, symptoms, predictions, auth, anomalies
 
 app = FastAPI(
     title="Long-COVID Digital Phenotyping API",
@@ -27,6 +27,7 @@ app.include_router(patients.router)
 app.include_router(measurements.router)
 app.include_router(symptoms.router)
 app.include_router(predictions.router)
+app.include_router(anomalies.router)
 
 
 @app.get("/health", tags=["meta"])

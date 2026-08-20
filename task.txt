@@ -25,3 +25,15 @@ The system should be presented as a research and decision-support tool, not as a
 
 Required experiments
 Compare population-level and personalized models. Conduct temporal external validation and evaluate AUROC, PR-AUC, calibration, forecast horizon, false alarms and performance across patient subgroups.
+
+
+Look, task completion must cover topics that then will be described in report:
+A clearly novel algorithm or architecture, not merely the integration of existing libraries.
+Original or carefully curated data, preferably with external validation on another farm, institution, network or patient group.
+At least five strong baselines, hyperparameter optimization and full ablation studies.
+Statistical testing, confidence intervals and multiple random seeds.
+Experiments involving noise, missing data, domain shift, attacks or sensor failure.
+Evaluation of latency, energy, memory, communication cost and scalability.
+Explainability, calibration, privacy and ethical analysis.
+Reproducible source code, configuration files and experimental protocols.
+(just keep in mind that you do not need to writr report, but to implement the system and experiments that will be described in the report later)

@@ -30,25 +30,28 @@ import pandas as pd
 import numpy as np
 import pickle
 
-# Canonical signal column names — match CSV exactly
+# Canonical signal column names - match CSV exactly
 SIGNAL_COLS = [
     'heart_rate',
-    'heart_rate_variability',
-    'spo2',
-    'steps',
-    'respirations_per_minute',
-    'distance',
-    'body_battery',
+    'rmssd',
+    'average_spo2_value',
+    'how_sleep',
+    'steps_count',
+    'body_temperature_avg',
+    'S_COVID_BREATH',
+    'S_COVID_FATIGUE',
+    'S_COVID_PAIN',
+    'S_COVID_CONFUSION'
 ]
 
 # Columns aggregated by sum over a 5-min window (counts/totals)
-SUM_COLS = {'steps', 'distance'}
+SUM_COLS = {'steps_count'}
 
 
 def load_raw(path: str) -> pd.DataFrame:
     """Load the gzipped CSV and parse timestamps."""
-    df = pd.read_csv(path, parse_dates=['received_date'])
-    df = df.rename(columns={'received_date': 'time', 'user_id': 'patient_id'})
+    df = pd.read_csv(path, parse_dates=['datetime'])
+    df = df.rename(columns={'datetime': 'time', 'user_code': 'patient_id'})
     return df
 
 
@@ -98,18 +101,32 @@ class PatientNormalizer:
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
         """Apply z-score normalisation using fitted statistics."""
         df_out = df.copy()
+        
+        # Calculate population averages as fallback for new patients (e.g. UUIDs from Mobile App)
+        pop_stats = {}
+        for col in SIGNAL_COLS:
+            means = [self.patient_stats[p][col]['mean'] for p in self.patient_stats if col in self.patient_stats[p]]
+            stds = [self.patient_stats[p][col]['std'] for p in self.patient_stats if col in self.patient_stats[p]]
+            if means:
+                pop_stats[col] = {'mean': float(np.mean(means)), 'std': float(np.mean(stds))}
+
         # Ensure all signal columns are float so assignment never hits dtype mismatch
         for col in SIGNAL_COLS:
             if col in df_out.columns:
                 df_out[col] = df_out[col].astype(float)
+                
         for pid in df_out['patient_id'].unique():
+            # Choose specific patient stats or fallback to population average
             if pid not in self.patient_stats:
-                continue
+                stats_to_use = pop_stats
+            else:
+                stats_to_use = self.patient_stats[pid]
+                
             idx = df_out['patient_id'] == pid
             for col in SIGNAL_COLS:
-                if col in self.patient_stats[pid]:
-                    mean = self.patient_stats[pid][col]['mean']
-                    std = self.patient_stats[pid][col]['std']
+                if col in stats_to_use:
+                    mean = stats_to_use[col]['mean']
+                    std = stats_to_use[col]['std']
                     df_out.loc[idx, col] = (df_out.loc[idx, col] - mean) / std
         return df_out
 

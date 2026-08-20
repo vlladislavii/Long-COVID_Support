@@ -1,0 +1,63 @@
+# ==============================================================================
+# HOW TO TRAIN THE LONG-COVID PEM FORECASTER
+# ==============================================================================
+Hello! If you are reading this, you are ready to train the PatchTST Neural 
+Network on the new, scientifically rigorous Welltory COVID-19 dataset.
+
+Below is everything you need to know about the new data architecture, the 
+medical logic we implemented, and the exact commands to run the training.
+
+---
+
+### 1. THE NEW DATASET LOGIC
+We replaced the old synthetic dataset with real patient data from the Welltory 
+repository. The processed dataset (`util/welltory_perfect_dataset.csv.gz`) 
+contains 976,113 continuous rows across 79 COVID-positive patients.
+
+The data has been engineered to physical perfection:
+- **Strict 5-minute Timeline:** All missing gaps were mathematically filled 
+  (using Linear Interpolation for HR/HRV) so time flows perfectly continuously.
+- **Physics-Based Steps:** We used the patient's Heart Rate as a proxy to 
+  realistically distribute their daily step count minute-by-minute (fixing a 
+  massive data-leakage bug where steps were blindly copied).
+- **10 Core Features:** The network now trains on 10 authentic channels: 
+  HR, HRV (rmssd), SpO2, Sleep, Steps, Body Temp, and 4 COVID Symptoms 
+  (Breath, Fatigue, Pain, Confusion).
+
+### 2. THE LABELING LOGIC (WHAT WE ARE PREDICTING)
+We completely removed the old "Garmin Body Battery" fake-labeling logic. 
+
+**The New Target:** We define a "PEM Crash" as any moment the patient actually 
+self-reports a Severe Fatigue score (`S_COVID_FATIGUE >= 4.0`). 
+
+**The Forecasting Task:** 
+The Neural Network consumes a 24-hour window of physiological watch data 
+(shape: 288 steps, 11 channels) and outputs 3 probabilities:
+  1. Likelihood of a severe fatigue crash in the next 12 hours (3.3% prevalence)
+  2. Likelihood of a severe fatigue crash in the next 24 hours (4.3% prevalence)
+  3. Likelihood of a severe fatigue crash in the next 48 hours (5.4% prevalence)
+
+Because crashes are rare (~2-5%), this is a highly imbalanced binary 
+classification task (which is exactly what medical anomaly detection requires). 
+The loss function (`BCEWithLogitsLoss`) already has positive weights built in 
+to handle this imbalance.
+
+---
+
+### 3. HOW TO RUN THE TRAINING
+Ensure your terminal is on the new Git branch before starting:
+> git checkout welltory-integration
+
+(Optional but recommended) Regenerate the sliding windows and numpy arrays:
+> python ml/data/ingest.py
+
+Start the neural network training:
+> python ml/training/finetune.py
+
+**Note on Architecture:**
+You do NOT need to manually adjust the input channels in the model architecture. 
+The PatchTST Transformer backbone uses "Channel Independence", meaning it 
+automatically scales to accept our new 11 channels (10 features + 1 mask) 
+without breaking!
+
+Good luck with the training!

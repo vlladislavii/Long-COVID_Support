@@ -39,7 +39,7 @@ class PEMForecaster(nn.Module):
 
     @classmethod
     def load_from_checkpoint(cls, path: str):
-        checkpoint = torch.load(path, map_location='cpu')
+        checkpoint = torch.load(path, map_location='cpu', weights_only=True)
         backbone = PatchTSTMAE()
         model = cls(backbone)
         model.load_state_dict(checkpoint['model_state_dict'])

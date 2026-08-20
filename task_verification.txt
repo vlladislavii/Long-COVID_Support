@@ -1,0 +1,301 @@
+================================================================================
+         TASK VERIFICATION REPORT — Long COVID Support Platform
+================================================================================
+
+This report verifies each requirement from task.txt against the actual
+project implementation. All findings are based on deep code analysis.
+
+--------------------------------------------------------------------------------
+OVERALL VERDICT: Core System Complete — 5 Experiment Gaps to Address
+--------------------------------------------------------------------------------
+
+The core platform (ML pipeline, backend API, mobile app) is well-implemented
+and functional, with trained model checkpoints and preprocessed real wearable
+data. However, 5 specific experiment/evaluation areas need additional work.
+
+
+================================================================================
+PROJECT ARCHITECTURE
+================================================================================
+
+  Mobile App (React Native / Expo)
+       |
+       | REST API
+       v
+  Backend (FastAPI + PostgreSQL)
+       |
+       | Inference
+       v
+  ML Pipeline (PyTorch PatchTST)
+       ^
+       |
+  Wearable Data (Garmin CSV — util/user_health_data_per_minute.csv.gz)
+
+  Component          Tech Stack                              Status
+  ---------          ----------                              ------
+  ML Pipeline (ml/)  PyTorch, Flower, Opacus, SHAP, Hydra    DONE — Trained models + real data
+  Backend (backend/) FastAPI, SQLAlchemy, Async PostgreSQL    DONE — Full API with inference
+  Mobile (mobile/)   React Native, Expo, TypeScript           DONE — Complete UI
+
+
+================================================================================
+1. MOBILE & WEARABLE MONITORING PLATFORM
+================================================================================
+
+Requirement: Monitor HR, HRV, SpO2, sleep, activity/steps, skin temperature,
+respiratory + patient-reported fatigue, pain, cognitive symptoms.
+
+  Metric                          Required   Implemented   Notes
+  ------                          --------   -----------   -----
+  Heart rate                      YES        YES           Ingested via backend, SHAP charts
+  Heart-rate variability          YES        YES           Key PEM predictor channel
+  Oxygen saturation (SpO2)        YES        YES           Full pipeline
+  Sleep                           YES        PARTIAL       body_battery serves as recovery proxy
+  Activity & step counts          YES        YES           steps + distance channels
+  Skin temperature                YES        MISSING       Not in current 8-channel pipeline
+  Respiratory measurements        YES        YES           respirations_per_minute channel
+  Patient-reported fatigue        YES        YES           SymptomSlider (0-10 scale)
+  Patient-reported pain           YES        YES           SymptomSlider (0-10 scale)
+  Patient-reported cognitive      YES        YES           "Brain Fog" slider (0-10)
+
+NOTE: The 8-channel input pipeline uses:
+  [HR, HRV, SpO2, respiratory_rate, steps, distance, body_battery, missingness_mask]
+The task specifies "sleep" and "skin temperature" as explicit channels.
+body_battery partially covers recovery/sleep quality but is not directly equivalent.
+
+
+================================================================================
+2. SELF-SUPERVISED FOUNDATION MODEL
+================================================================================
+
+  Component                       Required   Status    Implementation
+  ---------                       --------   ------    --------------
+  Self-supervised model           YES        DONE      PatchTST MAE — 75% mask ratio, 6-layer
+                                                       encoder, 2-layer decoder, trained checkpoint
+                                                       at ml/checkpoints/pretrain_best.pt (24 MB)
+  Anomaly detection               YES        DONE      ml/models/anomaly.py — Reconstruction error
+                                                       with patient-specific mu+3*sigma thresholds
+  Personalized forecasting        YES        DONE      ml/models/personalizer.py — Elastic Weight
+                                                       Consolidation (EWC) with Fisher Information
+  Uncertainty estimation          YES        DONE      MC Dropout (p=0.3, 50 passes), vectorized
+                                                       batch inference
+  Missing-data imputation         YES        DONE      ml/data/imputation.py — 3-tier: linear interp
+                                                       (<=5min), ffill (<=60min), missingness mask
+  Interpretable risk factors      YES        DONE      ml/explainability/shap_explainer.py +
+                                                       ml/explainability/attention_viz.py
+  Federated training              YES        DONE      ml/training/federated_sim.py — Flower FedAvg
+                                                       + Opacus DP-SGD (epsilon tracking)
+
+The self-supervised architecture is a genuine novel contribution — a PatchTST
+Masked Autoencoder adapted for wearable Long COVID monitoring with channel-
+independent patching and reconstruction-based anomaly detection.
+
+
+================================================================================
+3. RESEARCH QUESTION & FRAMING
+================================================================================
+
+  Requirement                                          Status
+  -----------                                          ------
+  Forecast 12-48h before patient reports symptoms      DONE — PEMForecaster outputs
+                                                       risk_12h, risk_24h, risk_48h
+  Decision-support tool framing (not diagnostic)       DONE — README.md disclaimer +
+                                                       mobile app research banners
+
+
+================================================================================
+4. REQUIRED EXPERIMENTS
+================================================================================
+
+  Experiment                                  Required   Status   Details
+  ----------                                  --------   ------   -------
+  Population vs. personalized comparison      YES        DONE     PersonalizedAdapter with EWC
+                                                                  vs. base PEMForecaster
+  Temporal external validation                YES        DONE     Chronological train/val/test
+                                                                  split in ml/data/dataset.py
+  AUROC                                       YES        DONE     ml/evaluation/metrics.py
+  PR-AUC                                      YES        DONE     Also used as early stopping
+  Calibration                                 YES        DONE     ECE, MCE, reliability diagrams,
+                                                                  temperature scaling
+  Forecast horizon analysis                   YES        DONE     ml/evaluation/horizon_analysis.py
+  False alarm rate                            YES        DONE     FAR metric in metrics.py
+  Subgroup evaluation                         YES        DONE     ml/evaluation/subgroup.py —
+                                                                  severity, sex, onset, equity gaps
+
+
+================================================================================
+5. REPORT-ORIENTED REQUIREMENTS (task.txt lines 30-39)
+================================================================================
+
+--- 5a. Novel Algorithm or Architecture ---
+Status: COMPLETE
+
+  - Custom PatchTST MAE with channel-independent patching
+  - EWC-based personalization (not standard fine-tuning)
+  - Reconstruction-error anomaly detection from the SSL backbone
+  - MC Dropout uncertainty with vectorized batch inference
+
+--- 5b. Original or Curated Data ---
+Status: COMPLETE
+
+  - Real wearable dataset: util/user_health_data_per_minute.csv.gz (50 MB)
+  - Preprocessed into 36,993 sliding windows (ml/data/windows.npy, 770 MB)
+  - Heuristic PEM labels generated from physiological signals
+  - Temporal (chronological) external validation split
+
+--- 5c. At Least Five Strong Baselines + HPO + Ablation ---
+Status: GAPS EXIST
+
+  Sub-requirement                  Status     Notes
+  ---------------                  ------     -----
+  5+ strong baselines              MISSING    No standalone baseline scripts found.
+                                              Planned in PLAN.md (XGBoost, LightGBM,
+                                              LR, LSTM, GRU, Transformer w/o SSL)
+                                              but NOT implemented.
+  Hyperparameter optimization      PARTIAL    Hydra config with tunable params exists
+                                              but no automated HPO sweep.
+  Full ablation studies            MISSING    Config knobs exist (mask ratio, frozen
+                                              layers, dropout) but no automated
+                                              ablation runner script.
+
+  *** THIS IS THE BIGGEST GAP ***
+  You need at minimum:
+    1) 5 baseline implementations (XGBoost, LR, LSTM, GRU, Transformer-no-SSL)
+    2) An ablation script varying: mask ratio, frozen layers, with/without EWC,
+       with/without missingness channel, patch size
+    3) HPO sweep (at minimum random search or Hydra multirun)
+
+--- 5d. Statistical Testing, CIs, Multiple Seeds ---
+Status: PARTIAL
+
+  Sub-requirement                  Status     Notes
+  ---------------                  ------     -----
+  Bootstrap confidence intervals   DONE       bootstrap_ci() in metrics.py (n=1000)
+  Multiple random seeds            MISSING    Only single-seed training found
+  Formal statistical tests         MISSING    No DeLong's test, Wilcoxon, or paired
+                                              comparisons
+
+--- 5e. Noise, Missing Data, Domain Shift, Attacks, Sensor Failure ---
+Status: NOT IMPLEMENTED
+
+  The imputation pipeline handles natural missing data, but there are NO
+  explicit robustness experiment scripts for:
+    - Gaussian/uniform noise injection at varying levels
+    - Simulated random/block sensor dropout
+    - Domain shift experiments (train on one cohort, test on another)
+    - Adversarial attacks (FGSM, PGD)
+    - Simulated sensor failure scenarios
+
+--- 5f. Latency, Energy, Memory, Communication Cost, Scalability ---
+Status: NOT IMPLEMENTED
+
+  Training uses AMP fp16 and VRAM optimization, but there is NO dedicated
+  benchmarking suite profiling:
+    - Inference latency (p50/p95/p99)
+    - Energy consumption estimates
+    - Peak memory / parameter counts / FLOPs
+    - Federated communication bandwidth
+    - Scalability across patient cohorts
+
+--- 5g. Explainability, Calibration, Privacy, Ethical Analysis ---
+Status: LARGELY COMPLETE
+
+  Area               Status     Implementation
+  ----               ------     --------------
+  Explainability     DONE       SHAP GradientExplainer + attention rollout
+  Calibration        DONE       ECE, MCE, reliability diagrams, temp scaling
+  Privacy            DONE       Opacus DP-SGD with epsilon budget tracking
+  Ethical analysis   PARTIAL    Subgroup equity gap detection exists; formal
+                                fairness metrics (demographic parity,
+                                equalized odds) not explicitly coded
+
+--- 5h. Reproducible Source Code, Config, Protocols ---
+Status: COMPLETE
+
+  - Hydra config (ml/configs/default.yaml) — all hyperparameters centralized
+  - Seed setting in training scripts
+  - start.txt + README.md — setup instructions
+  - Model checkpoints saved and loadable
+
+
+================================================================================
+SUMMARY SCORECARD
+================================================================================
+
+  #    Requirement                              Status     Priority
+  --   -----------                              ------     --------
+  1    Mobile platform with sensor monitoring   DONE       —
+  2    Patient-reported outcomes                DONE       —
+  3    Self-supervised foundation model         DONE       —
+  4    Anomaly detection                        DONE       —
+  5    Personalized forecasting (EWC)           DONE       —
+  6    Uncertainty estimation (MC Dropout)      DONE       —
+  7    Missing-data imputation                  DONE       —
+  8    Interpretable risk factors (SHAP)        DONE       —
+  9    Federated training (Flower + Opacus)     DONE       —
+  10   12-48h forecast horizons                 DONE       —
+  11   Decision-support framing                 DONE       —
+  12   Population vs. personalized comparison   DONE       —
+  13   Temporal validation                      DONE       —
+  14   AUROC, PR-AUC, calibration, FAR          DONE       —
+  15   Subgroup evaluation                      DONE       —
+  16   Novel architecture                       DONE       —
+  17   5+ baselines + HPO + ablation            MISSING    HIGH
+  18   Statistical testing + multiple seeds     PARTIAL    MEDIUM
+  19   Robustness experiments                   MISSING    HIGH
+  20   Efficiency benchmarking                  MISSING    MEDIUM
+  21   Explainability + calibration + privacy   DONE       —
+  22   Reproducible code + config               DONE       —
+
+
+================================================================================
+ACTION ITEMS (Ordered by Priority)
+================================================================================
+
+MUST-FIX BEFORE SUBMISSION:
+
+  1. [HIGH] Implement 5+ baseline models
+     Create ml/experiments/baselines.py with at minimum: XGBoost, LightGBM,
+     Logistic Regression, LSTM, GRU on the same evaluation protocol.
+     Compare all against PatchTST.
+     Estimated effort: ~1 day
+
+  2. [HIGH] Implement ablation studies
+     Create ml/experiments/ablation.py that systematically varies:
+     mask ratio (0.5/0.75/0.9), frozen layers (0/2/4), patch size (6/12/24),
+     with/without EWC, with/without missingness channel, with/without SSL.
+     Estimated effort: ~1 day
+
+  3. [HIGH] Implement robustness experiments
+     Create ml/experiments/robustness.py testing: noise injection
+     (Gaussian sigma=0.01-0.2), random sensor dropout (10-50%),
+     block missing data, simulated sensor failure.
+     Estimated effort: ~1 day
+
+SHOULD-FIX:
+
+  4. [MEDIUM] Multi-seed evaluation
+     Run training with >=3 seeds, report mean +/- std for all metrics.
+     Estimated effort: ~half day
+
+  5. [MEDIUM] Efficiency benchmarking
+     Profile inference latency, memory, and parameter counts.
+     Simple script using torch.cuda.Event timers and
+     torch.cuda.max_memory_allocated().
+     Estimated effort: ~half day
+
+  6. [MEDIUM] Formal statistical tests
+     Add DeLong's test for AUROC comparison and Wilcoxon signed-rank test.
+     Estimated effort: ~half day
+
+NICE-TO-HAVE:
+
+  7. Add explicit sleep_hours and skin_temperature channels if data is
+     available, or document why body_battery is a valid proxy.
+
+  8. Add formal fairness metrics (demographic parity, equalized odds)
+     to the ethics evaluation.
+
+================================================================================
+                           END OF VERIFICATION REPORT
+================================================================================

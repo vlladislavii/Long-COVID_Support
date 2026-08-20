@@ -1,7 +1,6 @@
 import shap
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 import torch
 from ml.data.preprocess import SIGNAL_COLS
 

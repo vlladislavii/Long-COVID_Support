@@ -52,3 +52,12 @@ export const getShapValues = (patient_id: string) => api.get<ShapValues>(`/predi
 
 export const createSymptomLog = (data: SymptomLogPayload) => api.post('/symptoms/', data);
 export const getMeasurements = (patient_id: string) => api.get<Measurement[]>(`/measurements/${patient_id}`);
+
+export interface Anomaly {
+  id: string;
+  patient_id: string;
+  detected_at: string;
+  signal_name: string;
+  severity: number;
+}
+export const getAnomalies = (patient_id: string) => api.get<Anomaly[]>(`/anomalies/${patient_id}`);
