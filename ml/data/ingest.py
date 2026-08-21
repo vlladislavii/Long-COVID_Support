@@ -96,6 +96,7 @@ def main():
 
         missingness = np.zeros((len(pdf), 1), dtype=np.float32) # Already 100% imputed!
         data = pdf[SIGNAL_COLS].values
+        data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
         data = np.concatenate([data, missingness], axis=1).astype(np.float32)
 
         pem_flags = pdf["pem_flag"].values.astype(bool)
@@ -115,11 +116,15 @@ def main():
     windows = np.concatenate(all_windows, axis=0)
     labels  = np.concatenate(all_labels,  axis=0)
 
+    windows = np.nan_to_num(windows, nan=0.0, posinf=0.0, neginf=0.0)
+    labels  = np.nan_to_num(labels, nan=0.0, posinf=0.0, neginf=0.0)
+
     # 6. Save outputs
     print(f"\nDataset summary:")
     print(f"  Total Windows : {len(windows):,}")
     print(f"  Window Shape  : {windows.shape[1:]} (288 steps, 11 channels)")
     print(f"  Label Shape   : {labels.shape[1:]}")
+    print(f"  Values Range  : [{windows.min():.2f}, {windows.max():.2f}] (mean: {windows.mean():.4f}, std: {windows.std():.4f})")
     print(f"  Crash Likelihood (12h): {labels[:, 0].mean()*100:.1f}%")
     print(f"  Crash Likelihood (24h): {labels[:, 1].mean()*100:.1f}%")
     print(f"  Crash Likelihood (48h): {labels[:, 2].mean()*100:.1f}%")

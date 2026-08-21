@@ -1,7 +1,7 @@
 data:
   window_hours: 24
   step_minutes: 5
-  n_channels: 8
+  n_channels: 11
   mask_ratio: 0.75
   train_ratio: 0.70
   val_ratio: 0.15
@@ -12,12 +12,12 @@ model:
   n_heads: 8
   n_encoder_layers: 6
   n_decoder_layers: 2
-  dropout: 0.3
-  n_channels: 8
+  dropout: 0.0
+  n_channels: 11
 pretrain:
   epochs: 100
-  batch_size: 512
-  lr: 2e-3
+  batch_size: 256
+  lr: 5e-4
   warmup_epochs: 5
   checkpoint_dir: checkpoints
 finetune:

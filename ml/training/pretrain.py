@@ -48,9 +48,9 @@ def main(cfg: DictConfig):
     # Preload entire dataset directly into GPU VRAM if CUDA is available (~770 MB)
     if device.type == 'cuda':
         print(f"Preloading dataset ({windows.nbytes / 1e6:.1f} MB) directly into GPU VRAM ...")
-        windows_tensor = torch.from_numpy(windows).to(device)
+        windows_tensor = torch.nan_to_num(torch.from_numpy(windows).float(), 0.0).to(device)
     else:
-        windows_tensor = torch.FloatTensor(windows)
+        windows_tensor = torch.nan_to_num(torch.FloatTensor(windows), 0.0)
         
     N_samples = len(windows_tensor)
     batch_size = cfg.pretrain.batch_size
@@ -66,30 +66,41 @@ def main(cfg: DictConfig):
         mask_ratio=cfg.data.mask_ratio
     ).to(device)
     
-    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.pretrain.lr, fused=(device.type == 'cuda'))
-    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cfg.pretrain.epochs)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=cfg.pretrain.lr, weight_decay=1e-4, fused=(device.type == 'cuda'))
+    warmup_epochs = getattr(cfg.pretrain, 'warmup_epochs', 5)
+    main_epochs = max(1, cfg.pretrain.epochs - warmup_epochs)
+    
+    warmup_sched = torch.optim.lr_scheduler.LinearLR(
+        optimizer, start_factor=0.1, end_factor=1.0, total_iters=warmup_epochs
+    )
+    cosine_sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+        optimizer, T_max=main_epochs, eta_min=1e-6
+    )
+    scheduler = torch.optim.lr_scheduler.SequentialLR(
+        optimizer, schedulers=[warmup_sched, cosine_sched], milestones=[warmup_epochs]
+    )
     scaler = torch.amp.GradScaler('cuda', enabled=(device.type == 'cuda'))
     
     checkpoint_dir = str(ROOT / "ml" / cfg.pretrain.checkpoint_dir)
     os.makedirs(checkpoint_dir, exist_ok=True)
 
-    
     best_loss = float('inf')
     
     for epoch in range(cfg.pretrain.epochs):
         model.train()
-        epoch_loss = 0.0
+        epoch_loss_accum = 0.0
         
-        # Fast GPU permutation and chunking (zero Python collation overhead)
+        # Fast contiguous permutation per epoch
         if device.type == 'cuda':
             perm = torch.randperm(N_samples, device=device)
+            shuffled_tensor = windows_tensor[perm]
         else:
             perm = torch.randperm(N_samples)
+            shuffled_tensor = windows_tensor[perm]
             
         pbar = tqdm(range(0, N_samples, batch_size), desc=f"Epoch {epoch+1}/{cfg.pretrain.epochs}", total=num_batches)
-        for i in pbar:
-            batch_idx = perm[i : i + batch_size]
-            x = windows_tensor[batch_idx]
+        for batch_num, i in enumerate(pbar):
+            x = shuffled_tensor[i : i + batch_size]
             if x.device != device:
                 x = x.to(device)
                 
@@ -98,18 +109,22 @@ def main(cfg: DictConfig):
                 _, _, loss = model(x)
                 
             scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
             scaler.step(optimizer)
             scaler.update()
             
-            epoch_loss += loss.item()
-            pbar.set_postfix(loss=f"{loss.item():.4f}")
+            loss_val = loss.item()
+            epoch_loss_accum += loss_val
+            if (batch_num + 1) % 10 == 0 or (batch_num + 1) == num_batches:
+                pbar.set_postfix(loss=f"{loss_val:.4f}")
             
         scheduler.step()
         
-        avg_loss = epoch_loss / num_batches
+        avg_loss = epoch_loss_accum / num_batches
         print(f"Epoch {epoch+1} - Loss: {avg_loss:.4f}")
         
-        if avg_loss < best_loss:
+        if avg_loss < best_loss and not np.isnan(avg_loss):
             best_loss = avg_loss
             ckpt_file = os.path.join(checkpoint_dir, 'pretrain_best.pt')
             torch.save(model.state_dict(), ckpt_file)

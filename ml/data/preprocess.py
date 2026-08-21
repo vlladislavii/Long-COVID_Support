@@ -89,14 +89,20 @@ class PatientNormalizer:
         """Compute per-patient mean and std for each signal channel."""
         for pid in df['patient_id'].unique():
             pdf = df[df['patient_id'] == pid].sort_values('time')
-            self.patient_stats[pid] = {
-                col: {
-                    'mean': float(pdf[col].mean()),
-                    'std': float(pdf[col].std()) if float(pdf[col].std()) > 0 else 1.0,
-                }
-                for col in SIGNAL_COLS
-                if col in pdf.columns and pd.api.types.is_numeric_dtype(pdf[col])
-            }
+            self.patient_stats[pid] = {}
+            for col in SIGNAL_COLS:
+                if col in pdf.columns and pd.api.types.is_numeric_dtype(pdf[col]):
+                    m = float(pdf[col].mean())
+                    s = float(pdf[col].std())
+                    # Guard against NaN, zero, or near-zero floating point precision std (e.g. 1e-16)
+                    if np.isnan(s) or s <= 1e-4:
+                        s = 1.0
+                    if np.isnan(m):
+                        m = 0.0
+                    self.patient_stats[pid][col] = {
+                        'mean': m,
+                        'std': s,
+                    }
 
     def transform(self, df: pd.DataFrame) -> pd.DataFrame:
         """Apply z-score normalisation using fitted statistics."""
@@ -105,10 +111,13 @@ class PatientNormalizer:
         # Calculate population averages as fallback for new patients (e.g. UUIDs from Mobile App)
         pop_stats = {}
         for col in SIGNAL_COLS:
-            means = [self.patient_stats[p][col]['mean'] for p in self.patient_stats if col in self.patient_stats[p]]
-            stds = [self.patient_stats[p][col]['std'] for p in self.patient_stats if col in self.patient_stats[p]]
-            if means:
-                pop_stats[col] = {'mean': float(np.mean(means)), 'std': float(np.mean(stds))}
+            means = [self.patient_stats[p][col]['mean'] for p in self.patient_stats if col in self.patient_stats[p] and not np.isnan(self.patient_stats[p][col]['mean'])]
+            stds = [self.patient_stats[p][col]['std'] for p in self.patient_stats if col in self.patient_stats[p] and not np.isnan(self.patient_stats[p][col]['std']) and self.patient_stats[p][col]['std'] > 1e-4]
+            pop_mean = float(np.mean(means)) if means else 0.0
+            pop_std = float(np.mean(stds)) if stds else 1.0
+            if pop_std <= 1e-4 or np.isnan(pop_std):
+                pop_std = 1.0
+            pop_stats[col] = {'mean': pop_mean, 'std': pop_std}
 
         # Ensure all signal columns are float so assignment never hits dtype mismatch
         for col in SIGNAL_COLS:
@@ -127,7 +136,14 @@ class PatientNormalizer:
                 if col in stats_to_use:
                     mean = stats_to_use[col]['mean']
                     std = stats_to_use[col]['std']
-                    df_out.loc[idx, col] = (df_out.loc[idx, col] - mean) / std
+                    if std <= 1e-4 or np.isnan(std):
+                        std = 1.0
+                    if np.isnan(mean):
+                        mean = 0.0
+                    vals = (df_out.loc[idx, col] - mean) / std
+                    vals = np.nan_to_num(vals, nan=0.0, posinf=0.0, neginf=0.0)
+                    vals = np.clip(vals, -10.0, 10.0)
+                    df_out.loc[idx, col] = vals
         return df_out
 
     def save(self, path: str) -> None:
@@ -157,11 +173,12 @@ def build_windows(
     missingness = df[SIGNAL_COLS].isna().any(axis=1).astype(float).values
 
     # Fill remaining NaNs with 0 (short gaps handled by imputation upstream)
-    data = df[SIGNAL_COLS].fillna(0.0).values          # (T, 7)
-    data = np.concatenate([data, missingness[:, None]], axis=1)   # (T, 8)
+    data = df[SIGNAL_COLS].fillna(0.0).values
+    data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
+    data = np.concatenate([data, missingness[:, None]], axis=1)   # (T, 11)
 
     windows = []
     for i in range(len(data) - steps_per_window + 1):
         windows.append(data[i: i + steps_per_window])
 
-    return np.array(windows, dtype=np.float32)   # (N, 288, 8)
+    return np.array(windows, dtype=np.float32)
