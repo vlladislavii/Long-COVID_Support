@@ -84,30 +84,34 @@ def main(cfg: DictConfig):
     criterion = nn.BCEWithLogitsLoss(pos_weight=pos_weight)
     
     optimizer = torch.optim.AdamW(filter(lambda p: p.requires_grad, model.parameters()), lr=cfg.finetune.lr, fused=(device.type == 'cuda'))
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cfg.finetune.epochs, eta_min=1e-6)
     scaler = torch.amp.GradScaler('cuda', enabled=(device.type == 'cuda'))
-
     
     best_val_pr = 0.0
     patience_counter = 0
     
     for epoch in range(cfg.finetune.epochs):
         model.train()
-        train_loss = 0
+        train_loss = 0.0
         for x, y in tqdm(train_loader, desc=f"Epoch {epoch+1}"):
             if x.device != device:
                 x, y = x.to(device), y.to(device)
                 
-            optimizer.zero_grad()
+            optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast(device_type=device.type, dtype=torch.float16, enabled=(device.type == 'cuda')):
                 out = model(x)
                 loss = criterion(out, y)
                 
             scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
+            torch.nn.utils.clip_grad_norm_(filter(lambda p: p.requires_grad, model.parameters()), max_norm=1.0)
             scaler.step(optimizer)
             scaler.update()
             
             train_loss += loss.item()
             
+        scheduler.step()
+        
         model.eval()
         val_preds, val_labels = [], []
         with torch.no_grad():
@@ -116,21 +120,23 @@ def main(cfg: DictConfig):
                     if x.device != device:
                         x, y = x.to(device), y.to(device)
                     out = model(x)
-                    val_preds.append(out.float().cpu().numpy())
+                    probs = torch.sigmoid(out)
+                    val_preds.append(probs.float().cpu().numpy())
                     val_labels.append(y.float().cpu().numpy())
                 
         val_preds = np.vstack(val_preds)
         val_labels = np.vstack(val_labels)
         
         val_pr = compute_pr_auc(val_labels[:, 1], val_preds[:, 1])
-        print(f"Epoch {epoch+1}: Train Loss {train_loss/len(train_loader):.4f} | Val PR-AUC {val_pr:.4f}")
+        avg_train_loss = train_loss / len(train_loader)
+        print(f"Epoch {epoch+1}: Train Loss {avg_train_loss:.4f} | Val PR-AUC (24h) {val_pr:.4f}")
         
-        if val_pr > best_val_pr:
+        if val_pr > best_val_pr and not np.isnan(val_pr):
             best_val_pr = val_pr
             patience_counter = 0
             out_ckpt = os.path.join(checkpoint_dir, 'forecaster_best.pt')
             model.save_checkpoint(out_ckpt)
-            print(f"  Saved best forecaster model to {out_ckpt}")
+            print(f"  Saved best forecaster model to {out_ckpt} (PR-AUC: {best_val_pr:.4f})")
         else:
             patience_counter += 1
             if patience_counter >= cfg.finetune.early_stopping_patience:

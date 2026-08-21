@@ -83,7 +83,8 @@ def main(cfg: DictConfig):
             if x.device != device:
                 x, y = x.to(device), y.to(device)
             out = model(x)
-            all_preds.append(out.cpu().numpy())
+            probs = torch.sigmoid(out)
+            all_preds.append(probs.cpu().numpy())
             all_labels.append(y.cpu().numpy())
             
     all_preds = np.vstack(all_preds)
