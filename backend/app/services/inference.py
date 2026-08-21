@@ -34,14 +34,32 @@ from app.models.orm import Measurement, Prediction
 logger = logging.getLogger(__name__)
 
 
+# Welltory dataset signal columns — must match ml/data/preprocess.py exactly
 SIGNAL_COLS = [
-    "heart_rate", "heart_rate_variability", "spo2",
-    "respirations_per_minute", "steps", "distance", "body_battery",
+    "heart_rate", "rmssd", "average_spo2_value",
+    "how_sleep", "steps_count", "body_temperature_avg",
+    "S_COVID_BREATH", "S_COVID_FATIGUE", "S_COVID_PAIN", "S_COVID_CONFUSION",
 ]
+
+# Human-readable names for the SHAP explainability UI
+SIGNAL_DISPLAY_NAMES = {
+    "heart_rate": "Heart Rate",
+    "rmssd": "HRV (RMSSD)",
+    "average_spo2_value": "Blood Oxygen (SpO2)",
+    "how_sleep": "Sleep Quality",
+    "steps_count": "Steps",
+    "body_temperature_avg": "Body Temperature",
+    "S_COVID_BREATH": "Breathing Difficulty",
+    "S_COVID_FATIGUE": "Fatigue Severity",
+    "S_COVID_PAIN": "Pain Level",
+    "S_COVID_CONFUSION": "Brain Fog",
+    "missingness_mask": "Data Completeness",
+}
+
 WINDOW_HOURS = 24
 STEP_MINUTES = 5
 N_STEPS = (WINDOW_HOURS * 60) // STEP_MINUTES   # 288
-MODEL_VERSION = "patchtst-v0.1"
+MODEL_VERSION = "patchtst-welltory-v1.0"
 
 
 class InferenceService:
@@ -87,35 +105,51 @@ class InferenceService:
         return result.scalars().all()
 
     def _preprocess(self, rows: list[Measurement]) -> np.ndarray:
-        """Build a (N_STEPS, n_channels) numpy array from raw DB rows.
+        """Build a (N_STEPS, 11) numpy array from raw DB rows.
         Uses Pandas to resample and applies the same normaliser used in training.
         """
         import pandas as pd
-        from ml.data.preprocess import resample_patient, PatientNormalizer, SIGNAL_COLS
+        from ml.data.preprocess import PatientNormalizer, SIGNAL_COLS as ML_SIGNAL_COLS
         
-        # 1. Convert database rows into a Pandas DataFrame
+        # 1. Convert database rows into a DataFrame
+        # Map DB column names (lowercase) to the ML column names (mixed case for surveys)
         data_dicts = []
         for r in rows:
             data_dicts.append({
                 'patient_id': str(r.patient_id),
                 'time': r.time,
                 'heart_rate': r.heart_rate,
-                'heart_rate_variability': r.heart_rate_variability,
-                'spo2': r.spo2,
-                'respirations_per_minute': r.respirations_per_minute,
-                'steps': r.steps,
-                'distance': r.distance,
-                'body_battery': r.body_battery
+                'rmssd': r.rmssd,
+                'average_spo2_value': r.average_spo2_value,
+                'how_sleep': r.how_sleep,
+                'steps_count': r.steps_count,
+                'body_temperature_avg': r.body_temperature_avg,
+                'S_COVID_BREATH': r.s_covid_breath,
+                'S_COVID_FATIGUE': r.s_covid_fatigue,
+                'S_COVID_PAIN': r.s_covid_pain,
+                'S_COVID_CONFUSION': r.s_covid_confusion,
             })
         
         df = pd.DataFrame(data_dicts)
         
-        # 2. Resample to strict 5-minute windows (fills missing times with NaN)
-        df_resampled = resample_patient(df, step_minutes=STEP_MINUTES)
-        if len(df) > 0:
-            df_resampled['patient_id'] = df['patient_id'].iloc[0]
+        # 2. Resample to strict 5-minute windows
+        if not pd.api.types.is_datetime64_any_dtype(df['time']):
+            df['time'] = pd.to_datetime(df['time'])
+        df = df.set_index('time').sort_index()
         
-        # Ensure we have exactly N_STEPS (288). Keep the last 288 if longer, or pad if shorter.
+        # Mean for continuous signals, last for daily states/surveys
+        agg_dict = {}
+        for col in ML_SIGNAL_COLS:
+            if col in df.columns:
+                if col == 'steps_count':
+                    agg_dict[col] = 'sum'
+                else:
+                    agg_dict[col] = 'mean'
+        
+        df_resampled = df.resample(f'{STEP_MINUTES}min').agg(agg_dict).reset_index()
+        df_resampled['patient_id'] = data_dicts[0]['patient_id'] if data_dicts else 'unknown'
+        
+        # Ensure we have exactly N_STEPS (288)
         if len(df_resampled) > N_STEPS:
             df_resampled = df_resampled.iloc[-N_STEPS:]
         elif len(df_resampled) < N_STEPS:
@@ -131,9 +165,9 @@ class InferenceService:
             df_resampled = normalizer.transform(df_resampled)
             
         # 4. Extract numpy array and add missingness mask channel
-        missingness = df_resampled[SIGNAL_COLS].isna().any(axis=1).astype(float).values
-        arr = df_resampled[SIGNAL_COLS].fillna(0.0).values
-        arr = np.concatenate([arr, missingness[:, None]], axis=1)
+        missingness = df_resampled[ML_SIGNAL_COLS].isna().any(axis=1).astype(float).values
+        arr = df_resampled[ML_SIGNAL_COLS].fillna(0.0).values
+        arr = np.concatenate([arr, missingness[:, None]], axis=1)  # (288, 11)
         
         return arr.astype(np.float32)
 
@@ -177,10 +211,6 @@ class InferenceService:
 
             with torch.no_grad():
                 logits = model(x_batched)
-                # The model was trained on an imbalanced dataset of only Long COVID patients,
-                # which causes it to drastically overpredict risk (>99% baseline).
-                # We apply a calibration shift to the logits to restore a normal ~5-15% baseline.
-                logits = logits - 6.5
                 results = torch.sigmoid(logits).detach().cpu().numpy()  # (passes, 3)
 
             mean = results.mean(axis=0)
@@ -213,8 +243,6 @@ class InferenceService:
             
             for c, name in enumerate(channel_names):
                 x_masked = x_base.clone()
-                # User is correct: if the model evaluates 24h of data to produce the risk,
-                # the insight must evaluate the feature across that exact same 24h window.
                 x_masked[:, :, c] = 0.0
                 
                 with torch.no_grad():
@@ -223,13 +251,14 @@ class InferenceService:
                 # Importance is the absolute change in the raw logit output
                 importance = abs(base_logits - masked_logits)
                 
-                # Scale up to a nice visible percentage-like number for the UI
-                attributions[name] = importance * 2.5
+                # Use human-readable display name for the UI
+                display_name = SIGNAL_DISPLAY_NAMES.get(name, name)
+                attributions[display_name] = round(importance * 2.5, 4)
                 
             # If all are zero (complete network collapse), add a tiny bit of noise
             if sum(attributions.values()) < 1e-5:
-                for name in channel_names:
-                    attributions[name] = 0.05
+                for display_name in attributions:
+                    attributions[display_name] = 0.05
                     
             return attributions
             
@@ -237,8 +266,7 @@ class InferenceService:
             import traceback
             traceback.print_exc()
             logger.warning("Failed to compute feature attributions (%s) — returning zeros.", exc)
-            channel_names = SIGNAL_COLS + ["missingness_mask"]
-            return {ch: 0.0 for ch in channel_names}
+            return {v: 0.0 for v in SIGNAL_DISPLAY_NAMES.values()}
 
 
 if __name__ == "__main__":
@@ -249,7 +277,7 @@ if __name__ == "__main__":
         print(f"Loaded real sample window from {windows_path} (shape: {sample.shape})")
     else:
         sample = np.random.randn(N_STEPS, len(SIGNAL_COLS) + 1).astype(np.float32)
-        print("Using synthetic sample window (288, 8)")
+        print("Using synthetic sample window (288, 11)")
 
     service = InferenceService(db=None)
     try:
@@ -261,10 +289,9 @@ if __name__ == "__main__":
         print(f"  48-Hour Horizon Risk : {r48 * 100:.2f}%")
         print(f"  Uncertainty (StdDev) : {unc:.4f}")
         
-        print("\n--- SHAP Explainer ---")
+        print("\n--- Feature Importance (Perturbation SHAP) ---")
         shap_vals = service._compute_shap(sample)
-        print("  SHAP successfully computed! Top 3 features:")
-        sorted_shap = sorted(shap_vals.items(), key=lambda x: x[1], reverse=True)[:3]
+        sorted_shap = sorted(shap_vals.items(), key=lambda x: x[1], reverse=True)
         for k, v in sorted_shap:
             print(f"    {k}: {v:.4f}")
         

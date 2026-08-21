@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, delete
 
 from app.db import get_db
 from app.models.orm import Measurement, Patient
@@ -45,3 +45,13 @@ async def get_measurements(
     query = query.order_by(Measurement.time.desc()).limit(limit)
     result = await db.execute(query)
     return result.scalars().all()
+
+
+@router.delete("/{patient_id}", status_code=200)
+async def delete_measurements(patient_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
+    """Delete all measurements for a patient (used by simulation scripts)."""
+    result = await db.execute(
+        delete(Measurement).where(Measurement.patient_id == patient_id)
+    )
+    await db.commit()
+    return {"deleted": result.rowcount, "patient_id": str(patient_id)}

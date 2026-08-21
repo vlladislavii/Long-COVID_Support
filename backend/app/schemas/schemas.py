@@ -40,13 +40,18 @@ class PatientRead(PatientCreate):
 
 class MeasurementCreate(BaseModel):
     time: datetime
-    heart_rate: float | None = Field(None, ge=20, le=300)
-    heart_rate_variability: float | None = Field(None, ge=0)
-    spo2: float | None = Field(None, ge=50, le=100)
-    respirations_per_minute: float | None = Field(None, ge=0, le=60)
-    steps: int | None = Field(None, ge=0)
-    distance: float | None = Field(None, ge=0)
-    body_battery: float | None = Field(None, ge=0, le=100)
+    # Wearable physiological signals
+    heart_rate: int | None = Field(None, ge=20, le=300)
+    rmssd: float | None = Field(None, ge=0, description="HRV in milliseconds")
+    average_spo2_value: float | None = Field(None, ge=0.5, le=1.0, description="SpO2 as ratio (0.97 = 97%)")
+    how_sleep: int | None = Field(None, ge=-3, le=3, description="Sleep quality score")
+    steps_count: int | None = Field(None, ge=0)
+    body_temperature_avg: float | None = Field(None, ge=34.0, le=42.0, description="Body temp in Celsius")
+    # Patient-reported COVID symptom surveys (1-6 scale)
+    s_covid_breath: int | None = Field(None, ge=1, le=6, description="Breathing difficulty")
+    s_covid_fatigue: int | None = Field(None, ge=1, le=6, description="Fatigue severity")
+    s_covid_pain: int | None = Field(None, ge=1, le=6, description="Pain level")
+    s_covid_confusion: int | None = Field(None, ge=1, le=6, description="Brain fog severity")
 
 
 class MeasurementBatchCreate(BaseModel):

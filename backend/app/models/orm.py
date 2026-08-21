@@ -42,13 +42,19 @@ class Measurement(Base):
     time: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
     patient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("patients.id"), primary_key=True)
 
-    heart_rate: Mapped[float | None] = mapped_column(Float)
-    heart_rate_variability: Mapped[float | None] = mapped_column(Float)
-    spo2: Mapped[float | None] = mapped_column(Float)
-    respirations_per_minute: Mapped[float | None] = mapped_column(Float)
-    steps: Mapped[int | None] = mapped_column(Integer)
-    distance: Mapped[float | None] = mapped_column(Float)
-    body_battery: Mapped[float | None] = mapped_column(Float)
+    # Wearable physiological signals (Welltory dataset)
+    heart_rate: Mapped[int | None] = mapped_column(Integer)
+    rmssd: Mapped[float | None] = mapped_column(Float)
+    average_spo2_value: Mapped[float | None] = mapped_column(Float)
+    how_sleep: Mapped[int | None] = mapped_column(Integer)
+    steps_count: Mapped[int | None] = mapped_column(Integer)
+    body_temperature_avg: Mapped[float | None] = mapped_column(Float)
+
+    # Patient-reported COVID symptom surveys (1-6 scale)
+    s_covid_breath: Mapped[int | None] = mapped_column(Integer)
+    s_covid_fatigue: Mapped[int | None] = mapped_column(Integer)
+    s_covid_pain: Mapped[int | None] = mapped_column(Integer)
+    s_covid_confusion: Mapped[int | None] = mapped_column(Integer)
 
     patient: Mapped["Patient"] = relationship(back_populates="measurements")
 

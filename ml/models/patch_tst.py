@@ -41,10 +41,11 @@ class PatchTSTEncoder(nn.Module):
         super().__init__()
         self.pos_encoder = PositionalEncoding(d_model)
         encoder_layer = nn.TransformerEncoderLayer(
-            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu"
+            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu",
+            norm_first=True  # Fixes Rank Collapse / Vanishing Variance
         )
         self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
-        self.norm = nn.LayerNorm(d_model)
+        self.norm = nn.LayerNorm(d_model) # Final norm required for Pre-LN
         
     def forward(self, src: torch.Tensor, indices=None) -> torch.Tensor:
         src = self.pos_encoder(src, indices)
@@ -56,10 +57,11 @@ class PatchTSTDecoder(nn.Module):
         super().__init__()
         self.pos_encoder = PositionalEncoding(d_model)
         decoder_layer = nn.TransformerEncoderLayer(
-            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu"
+            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu",
+            norm_first=True  # Fixes Rank Collapse / Vanishing Variance
         )
         self.transformer_decoder = nn.TransformerEncoder(decoder_layer, num_layers=n_layers)
-        self.norm = nn.LayerNorm(d_model)
+        self.norm = nn.LayerNorm(d_model) # Final norm required for Pre-LN
         self.head = nn.Linear(d_model, patch_size)
         
     def forward(self, x: torch.Tensor) -> torch.Tensor:

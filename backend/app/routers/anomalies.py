@@ -28,15 +28,15 @@ async def get_anomalies(patient_id: uuid.UUID, db: AsyncSession = Depends(get_db
     anomalies = []
     if latest:
         # Detect PEM Crash physiological signature
-        if latest.heart_rate_variability is not None and latest.heart_rate_variability < 25:
+        if latest.rmssd is not None and latest.rmssd < 25:
             anomalies.append({
                 "id": str(uuid.uuid4()),
                 "patient_id": str(patient_id),
                 "detected_at": latest.time.isoformat(),
-                "signal_name": "heart_rate_variability",
+                "signal_name": "rmssd",
                 "severity": 0.89  # High severity
             })
-        if latest.heart_rate is not None and latest.heart_rate > 90 and latest.steps == 0:
+        if latest.heart_rate is not None and latest.heart_rate > 90 and (latest.steps_count or 0) == 0:
             anomalies.append({
                 "id": str(uuid.uuid4()),
                 "patient_id": str(patient_id),

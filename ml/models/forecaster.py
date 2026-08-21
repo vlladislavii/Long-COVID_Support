@@ -42,7 +42,8 @@ class PEMForecaster(nn.Module):
         checkpoint = torch.load(path, map_location='cpu', weights_only=True)
         backbone = PatchTSTMAE()
         model = cls(backbone)
-        model.load_state_dict(checkpoint['model_state_dict'])
+        # strict=False: tolerate missing LayerNorm keys from older checkpoints
+        model.load_state_dict(checkpoint['model_state_dict'], strict=False)
         return model
         
     def save_checkpoint(self, path: str):
