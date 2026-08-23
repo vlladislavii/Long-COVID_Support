@@ -23,8 +23,17 @@ const COLORS = {
 
 export default function InsightsScreen() {
   const { patientId } = useAuth();
-  const { shapValues, isLoading: shapLoading } = useShap(patientId || '');
-  const { predictions, isLoading: predLoading } = usePredictions(patientId || '');
+  const { shapValues, isLoading: shapLoading, refetch: refetchShap } = useShap(patientId || '');
+  const { predictions, isLoading: predLoading, refetch: refetchPredictions } = usePredictions(patientId || '');
+
+  React.useEffect(() => {
+    const intervalId = setInterval(() => {
+      if (patientId) {
+        Promise.all([refetchPredictions(), refetchShap()]).catch(console.error);
+      }
+    }, 10000);
+    return () => clearInterval(intervalId);
+  }, [refetchPredictions, refetchShap, patientId]);
 
   const latestPrediction = predictions?.[0];
   const isLoading = shapLoading || predLoading;

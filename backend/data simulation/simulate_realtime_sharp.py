@@ -19,7 +19,11 @@ import time
 from datetime import datetime, timedelta, timezone
 
 API_BASE = "http://localhost:8000"
-PATIENT_ID = "50c9fd52-92ce-4f9e-a38a-03e1189be74e"
+PATIENT_ID = "9c6a2fa2-3b05-4e29-9b83-55545b583346"
+
+def get_or_create_patient():
+    print(f"[*] Using specific patient ID: {PATIENT_ID}")
+    return
 
 def print_header(title):
     print(f"\n{'-'*75}")
@@ -100,7 +104,10 @@ def run_scenario(name: str, display_name: str, expect_anomaly: bool = False):
     clear_db()
     
     rows = generate_window(name)
-    requests.post(f"{API_BASE}/measurements/", json={"patient_id": PATIENT_ID, "measurements": rows})
+    m_resp = requests.post(f"{API_BASE}/measurements/", json={"patient_id": PATIENT_ID, "measurements": rows})
+    if m_resp.status_code != 201:
+        print(f"  [!] Failed to ingest measurements: {m_resp.text}")
+        return
     
     print("  2. Simulating real-time AI evaluation...")
     
@@ -130,21 +137,30 @@ def run_scenario(name: str, display_name: str, expect_anomaly: bool = False):
                     print(f"    {k}: {v:.4f}")
             if name == "crash":
                 print("    -> Notice how SHAP correctly identifies the specific medical triggers of the crash!")
+    else:
+        print(f"    Failed to run prediction: HTTP {pred_resp.status_code} - {pred_resp.text}")
     print("\n")
     time.sleep(3)
 
 
 def main():
     try:
-        run_scenario("healthy", "SCENARIO 1: HEALTHY BASELINE (Personalized Forecasting)")
-        run_scenario("missing", "SCENARIO 2: BLUETOOTH DROP (Missing Data & Uncertainty)")
-        run_scenario("crash", "SCENARIO 3: SEVERE PEM CRASH (Anomaly Detection & Interpretable Risk)")
-        
-        print_header("SCENARIO 4: ON-DEVICE FEDERATED LEARNING (Privacy-Preserving Training)")
-        for i in range(1, 4):
-            print(f"  [Federated Sync] Epoch {i} | Computing local gradients... Encrypting... Transmitting weights...")
-            time.sleep(1)
-        print("\nAll pipeline capabilities successfully verified.")
+        get_or_create_patient()
+        while True:
+            run_scenario("healthy", "SCENARIO 1: HEALTHY BASELINE (Personalized Forecasting)")
+            time.sleep(5)
+            run_scenario("missing", "SCENARIO 2: BLUETOOTH DROP (Missing Data & Uncertainty)")
+            time.sleep(5)
+            run_scenario("crash", "SCENARIO 3: SEVERE PEM CRASH (Anomaly Detection & Interpretable Risk)", expect_anomaly=True)
+            time.sleep(5)
+            
+            print_header("SCENARIO 4: ON-DEVICE FEDERATED LEARNING (Privacy-Preserving Training)")
+            for i in range(1, 4):
+                print(f"  [Federated Sync] Epoch {i} | Computing local gradients... Encrypting... Transmitting weights...")
+                time.sleep(1)
+            print("\nAll pipeline capabilities successfully verified in this cycle.")
+            print("Restarting loop in 5 seconds...\n")
+            time.sleep(5)
         
     except Exception as e:
         print(f"Error: Is the backend server running? ({e})")

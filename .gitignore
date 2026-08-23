@@ -74,3 +74,6 @@ secrets/
 # Coverage
 .coverage
 htmlcov/
+
+*.csv
+util/old/*

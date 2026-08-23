@@ -31,16 +31,28 @@ export interface ShapValues {
   [feature: string]: number;
 }
 
-export interface SymptomLogPayload {
+export interface CrashReportPayload {
   patient_id: string;
   pem_event: boolean;
   notes?: string;
 }
 
+export interface CrashReport {
+  id: string;
+  patient_id: string;
+  pem_event: boolean;
+  notes: string | null;
+  reported_at: string;
+}
+
 export interface Measurement {
   id: string;
   patient_id: string;
-  // define other fields as needed
+  time: string;
+  heart_rate?: number;
+  rmssd?: number;
+  average_spo2_value?: number;
+  steps_count?: number;
 }
 
 export const getPatients = () => api.get<Patient[]>('/patients/');
@@ -50,9 +62,10 @@ export const getPredictions = (patient_id: string) => api.get<Prediction[]>(`/pr
 export const triggerInference = (patient_id: string) => api.post(`/predictions/run/${patient_id}`);
 export const getShapValues = (patient_id: string) => api.get<ShapValues>(`/predictions/${patient_id}/shap`);
 
-export const createSymptomLog = (data: SymptomLogPayload) => api.post('/symptoms/', data);
-export const getMeasurements = (patient_id: string) => api.get<Measurement[]>(`/measurements/${patient_id}`);
-
+export const createCrashReport = (data: CrashReportPayload) => api.post<CrashReport>('/crash_reports/', data);
+export const getCrashReports = (patient_id: string) => api.get<CrashReport[]>(`/crash_reports/${patient_id}`);
+export const getMeasurements = (patient_id: string) => api.get<Measurement[]>(`/measurements/${patient_id}?limit=1`);
+export const getPatientBaseline = (patient_id: string) => api.get<Record<string, number>>(`/patients/${patient_id}/baseline`);
 export interface Anomaly {
   id: string;
   patient_id: string;

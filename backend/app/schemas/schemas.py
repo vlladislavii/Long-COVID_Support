@@ -26,8 +26,6 @@ class UserRead(BaseModel):
 class PatientCreate(BaseModel):
     age: int | None = Field(None, ge=1, le=120)
     sex: str | None = Field(None, pattern="^(male|female|other)$")
-    onset_date: date | None = None
-    severity_cluster: str | None = Field(None, pattern="^(mild|moderate|severe)$")
 
 
 class PatientRead(PatientCreate):
@@ -64,15 +62,15 @@ class MeasurementRead(MeasurementCreate):
     patient_id: uuid.UUID
 
 
-# ── Symptoms ──────────────────────────────────────────────────────────────────
+# ── Crash Reports ─────────────────────────────────────────────────────────────
 
-class SymptomCreate(BaseModel):
+class CrashReportCreate(BaseModel):
     patient_id: uuid.UUID
-    pem_event: bool = False
+    pem_event: bool = True
     notes: str | None = None
 
 
-class SymptomRead(SymptomCreate):
+class CrashReportRead(CrashReportCreate):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     reported_at: datetime

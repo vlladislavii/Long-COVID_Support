@@ -253,12 +253,20 @@ class InferenceService:
                 
                 # Use human-readable display name for the UI
                 display_name = SIGNAL_DISPLAY_NAMES.get(name, name)
-                attributions[display_name] = round(importance * 2.5, 4)
+                attributions[display_name] = importance
                 
-            # If all are zero (complete network collapse), add a tiny bit of noise
-            if sum(attributions.values()) < 1e-5:
+            total_importance = sum(attributions.values())
+            
+            # If all are zero (complete network collapse), distribute evenly
+            if total_importance < 1e-5:
+                num_features = len(attributions)
                 for display_name in attributions:
-                    attributions[display_name] = 0.05
+                    attributions[display_name] = round(100.0 / num_features, 2)
+            else:
+                # Normalize to percentage (sum = 100%)
+                for display_name in attributions:
+                    pct = (attributions[display_name] / total_importance) * 100.0
+                    attributions[display_name] = round(pct, 2)
                     
             return attributions
             

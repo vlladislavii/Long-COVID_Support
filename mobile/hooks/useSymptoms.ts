@@ -1,20 +1,20 @@
 import { useState } from 'react';
-import { createSymptomLog, SymptomLogPayload } from '../services/api';
+import { createCrashReport, CrashReportPayload } from '../services/api';
 
 export const useSymptoms = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const submitSymptoms = async (data: SymptomLogPayload) => {
+  const submitSymptoms = async (data: CrashReportPayload) => {
     setIsSubmitting(true);
     setError(null);
     setSuccess(false);
     try {
-      await createSymptomLog(data);
+      await createCrashReport(data);
       setSuccess(true);
     } catch (err: any) {
-      setError(err.message || 'Failed to submit symptom log');
+      setError(err.message || 'Failed to log crash report');
     } finally {
       setIsSubmitting(false);
     }

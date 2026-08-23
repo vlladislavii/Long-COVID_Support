@@ -21,7 +21,7 @@ export function ForecastChart({ risk12h, risk24h, risk48h, uncertainty }: Foreca
     
     return (
       <View style={styles.barContainer}>
-        <Text style={styles.valueText}>{Math.round(value * 100)}%</Text>
+        <Text style={styles.valueText}>{(value * 100).toFixed(1)}%</Text>
         <View style={styles.barTrack}>
           {/* Uncertainty band */}
           <View style={[

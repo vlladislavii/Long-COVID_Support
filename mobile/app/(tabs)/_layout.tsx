@@ -76,6 +76,16 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="anomalies"
+        options={{
+          title: 'Anomaly History',
+          tabBarLabel: 'Anomalies',
+          tabBarIcon: ({ color }) => (
+            <TabIcon label="⚠" color={color} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

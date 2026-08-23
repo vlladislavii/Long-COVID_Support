@@ -24,6 +24,27 @@ async def ingest_measurements(payload: MeasurementBatchCreate, db: AsyncSession 
         for m in payload.measurements
     ]
     db.add_all(rows)
+    
+    # Check for anomalies on the most recent row in the batch
+    if rows:
+        latest = sorted(rows, key=lambda x: x.time)[-1]
+        from app.models.orm import Anomaly
+        
+        if latest.rmssd is not None and latest.rmssd < 25:
+            db.add(Anomaly(
+                patient_id=payload.patient_id,
+                detected_at=latest.time,
+                signal_name="rmssd",
+                severity=0.89
+            ))
+        if latest.heart_rate is not None and latest.heart_rate > 90 and (latest.steps_count or 0) == 0:
+            db.add(Anomaly(
+                patient_id=payload.patient_id,
+                detected_at=latest.time,
+                signal_name="heart_rate",
+                severity=0.75
+            ))
+            
     await db.commit()
     return rows
 
@@ -50,6 +71,10 @@ async def get_measurements(
 @router.delete("/{patient_id}", status_code=200)
 async def delete_measurements(patient_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     """Delete all measurements for a patient (used by simulation scripts)."""
+    from app.models.orm import Anomaly
+    await db.execute(
+        delete(Anomaly).where(Anomaly.patient_id == patient_id)
+    )
     result = await db.execute(
         delete(Measurement).where(Measurement.patient_id == patient_id)
     )

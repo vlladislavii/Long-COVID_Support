@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -10,10 +10,11 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  RefreshControl,
 } from 'react-native';
-import { SymptomSlider } from '../../components/SymptomSlider';
 import { useSymptoms } from '../../hooks/useSymptoms';
 import { useAuth } from '../../hooks/useAuth';
+import { getCrashReports, CrashReport } from '../../services/api';
 
 const COLORS = {
   primary: '#2D8A4E',
@@ -30,8 +31,40 @@ export default function SymptomsScreen() {
   const { patientId } = useAuth();
   const [pemEvent, setPemEvent] = useState(false);
   const [notes, setNotes] = useState('');
+  const [history, setHistory] = useState<CrashReport[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const { submitSymptoms, isSubmitting, success } = useSymptoms();
+  const { submitSymptoms, isSubmitting } = useSymptoms();
+
+  const fetchHistory = useCallback(async () => {
+    if (!patientId) return;
+    try {
+      const response = await getCrashReports(patientId);
+      setHistory(response.data);
+      // Auto-populate today's status if it exists
+      if (response.data.length > 0) {
+        const latest = response.data[0];
+        const latestDate = new Date(latest.reported_at).toDateString();
+        const today = new Date().toDateString();
+        if (latestDate === today) {
+          setPemEvent(latest.pem_event);
+          setNotes(latest.notes || '');
+        }
+      }
+    } catch (error) {
+      console.error("Failed to fetch history", error);
+    }
+  }, [patientId]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchHistory();
+    setRefreshing(false);
+  };
 
   const handleSubmit = async () => {
     if (!patientId) return;
@@ -46,6 +79,12 @@ export default function SymptomsScreen() {
       'Your symptoms have been recorded. Thank you for contributing to your health profile.',
       [{ text: 'OK' }]
     );
+    fetchHistory();
+  };
+
+  const formatDate = (dateString: string) => {
+    const d = new Date(dateString);
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   };
 
   return (
@@ -57,15 +96,16 @@ export default function SymptomsScreen() {
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       >
         {/* Header */}
         <Text style={styles.headerText}>
           How are you feeling today?
         </Text>
         <Text style={styles.subText}>
-          Your daily check-in helps the AI learn your personal patterns.
+          Your daily check-in helps the AI learn your personal patterns. 
+          Updating your status will overwrite any previous entry for today.
         </Text>
-
 
         {/* PEM Toggle */}
         <View style={styles.pemCard}>
@@ -112,6 +152,30 @@ export default function SymptomsScreen() {
             {isSubmitting ? 'Saving...' : 'Log Symptoms'}
           </Text>
         </TouchableOpacity>
+
+        {/* History Section */}
+        <View style={styles.historyContainer}>
+          <Text style={styles.historyTitle}>Your History</Text>
+          {history.length === 0 ? (
+            <Text style={styles.emptyHistory}>No logs recorded yet.</Text>
+          ) : (
+            history.map((item) => (
+              <View key={item.id} style={styles.historyRow}>
+                <View style={styles.historyDateCol}>
+                  <Text style={styles.historyDate}>{formatDate(item.reported_at)}</Text>
+                </View>
+                <View style={styles.historyStatusCol}>
+                  <View style={[styles.statusBadge, item.pem_event ? styles.statusCrash : styles.statusNormal]}>
+                    <Text style={[styles.statusBadgeText, item.pem_event ? styles.statusCrashText : styles.statusNormalText]}>
+                      {item.pem_event ? 'PEM Crash' : 'Normal'}
+                    </Text>
+                  </View>
+                  {item.notes && <Text style={styles.historyNotes}>{item.notes}</Text>}
+                </View>
+              </View>
+            ))
+          )}
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -139,21 +203,6 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     lineHeight: 20,
     letterSpacing: 0.2,
-  },
-  slidersCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 24,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.muted + '30',
-    marginVertical: 20,
   },
   pemCard: {
     backgroundColor: COLORS.white,
@@ -236,5 +285,72 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     letterSpacing: 0.5,
+  },
+  historyContainer: {
+    marginTop: 40,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
+    padding: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  historyTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.darkText,
+    marginBottom: 16,
+  },
+  emptyHistory: {
+    color: COLORS.bodyText,
+    fontStyle: 'italic',
+  },
+  historyRow: {
+    flexDirection: 'row',
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.background,
+  },
+  historyDateCol: {
+    width: 90,
+    justifyContent: 'center',
+  },
+  historyDate: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.bodyText,
+  },
+  historyStatusCol: {
+    flex: 1,
+    alignItems: 'flex-start',
+  },
+  statusBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginBottom: 4,
+  },
+  statusNormal: {
+    backgroundColor: COLORS.lightGreenBg,
+  },
+  statusCrash: {
+    backgroundColor: COLORS.alertRed + '20',
+  },
+  statusNormalText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  statusCrashText: {
+    color: COLORS.alertRed,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  historyNotes: {
+    fontSize: 13,
+    color: COLORS.bodyText,
+    marginTop: 4,
   },
 });

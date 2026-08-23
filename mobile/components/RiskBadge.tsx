@@ -6,7 +6,7 @@ interface RiskBadgeProps {
 }
 
 export function RiskBadge({ riskScore }: RiskBadgeProps) {
-  const percentage = Math.round(riskScore * 100);
+  const percentage = (riskScore * 100).toFixed(1);
   
   let backgroundColor = '#2D8A4E'; // green
   if (riskScore >= 0.7) backgroundColor = '#C25050'; // red

@@ -24,7 +24,8 @@ export function ShapChart({ shapValues }: ShapChartProps) {
     <View style={styles.container}>
       <Text style={styles.title}>Feature Importance</Text>
       {sortedFeatures.map(([key, value]) => {
-        const widthPercentage = `${(Math.abs(value) / maxValue) * 100}%`;
+        // The value is already a percentage (0-100), so use it directly for the width
+        const widthPercentage = `${Math.abs(value)}%`;
         const isPositive = value >= 0;
         return (
           <View key={key} style={styles.row}>
@@ -42,7 +43,7 @@ export function ShapChart({ shapValues }: ShapChartProps) {
                 ]} 
               />
             </View>
-            <Text style={styles.valueText}>{value.toFixed(2)}</Text>
+            <Text style={styles.valueText}>{value.toFixed(1)}%</Text>
           </View>
         );
       })}
