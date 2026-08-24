@@ -1,0 +1,109 @@
+{
+  "device": "cpu",
+  "cpu_info": {
+    "logical_cores": 20,
+    "physical_cores": 14,
+    "total_ram_gb": 15.63
+  },
+  "model_footprint": {
+    "total_parameters": 4756495,
+    "trainable_parameters": 2384399,
+    "frozen_parameters": 2372096,
+    "param_memory_mb": 18.145,
+    "buffer_memory_mb": 4.883,
+    "total_model_memory_mb": 23.027,
+    "checkpoint_file_size_mb": 23.07
+  },
+  "single_sample_latency": {
+    "mean_ms": 7.461302666666666,
+    "median_ms": 7.32685,
+    "std_ms": 0.9946406707246369,
+    "min_ms": 6.1682,
+    "max_ms": 14.141,
+    "p90_ms": 8.090869999999999,
+    "p95_ms": 8.671144999999994,
+    "p99_ms": 12.572602999999997,
+    "benchmark_runs": 150
+  },
+  "component_breakdown": {
+    "preprocessing_ms": 0.004764,
+    "patch_embedding_ms": 0.036396000000000005,
+    "transformer_encoder_ms": 7.0972219999999995,
+    "classification_head_ms": 0.038658000000000005,
+    "mc_dropout_50pass_ms": 2638.93883,
+    "feature_attribution_shap_ms": 100.13175000000001
+  },
+  "batch_scaling": [
+    {
+      "Batch_Size": 1,
+      "Batch_Latency_ms": 8.22,
+      "Latency_Per_Sample_ms": 8.218,
+      "Throughput_Samples_Per_Sec": 121.7
+    },
+    {
+      "Batch_Size": 2,
+      "Batch_Latency_ms": 14.08,
+      "Latency_Per_Sample_ms": 7.038,
+      "Throughput_Samples_Per_Sec": 142.1
+    },
+    {
+      "Batch_Size": 4,
+      "Batch_Latency_ms": 25.5,
+      "Latency_Per_Sample_ms": 6.375,
+      "Throughput_Samples_Per_Sec": 156.9
+    },
+    {
+      "Batch_Size": 8,
+      "Batch_Latency_ms": 53.85,
+      "Latency_Per_Sample_ms": 6.732,
+      "Throughput_Samples_Per_Sec": 148.5
+    },
+    {
+      "Batch_Size": 16,
+      "Batch_Latency_ms": 126.59,
+      "Latency_Per_Sample_ms": 7.912,
+      "Throughput_Samples_Per_Sec": 126.4
+    },
+    {
+      "Batch_Size": 32,
+      "Batch_Latency_ms": 339.08,
+      "Latency_Per_Sample_ms": 10.596,
+      "Throughput_Samples_Per_Sec": 94.4
+    },
+    {
+      "Batch_Size": 64,
+      "Batch_Latency_ms": 709.09,
+      "Latency_Per_Sample_ms": 11.08,
+      "Throughput_Samples_Per_Sec": 90.3
+    },
+    {
+      "Batch_Size": 128,
+      "Batch_Latency_ms": 1473.42,
+      "Latency_Per_Sample_ms": 11.511,
+      "Throughput_Samples_Per_Sec": 86.9
+    }
+  ],
+  "memory_lifecycle": {
+    "ram_baseline_mb": 510.59,
+    "ram_model_loaded_mb": 517.61,
+    "ram_single_inference_mb": 517.78,
+    "ram_batch64_inference_mb": 426.88,
+    "ram_mcdropout_mb": 713.45,
+    "ram_model_overhead_mb": 7.02,
+    "peak_heap_traced_mb": 0.28
+  },
+  "edge_feasibility": {
+    "target_latency_budget_ms": 50.0,
+    "measured_latency_ms": 7.46,
+    "latency_budget_met": true,
+    "target_ram_budget_mb": 50.0,
+    "measured_ram_overhead_mb": 7.02,
+    "ram_budget_met": true,
+    "target_model_size_mb": 20.0,
+    "measured_model_size_mb": 23.03,
+    "model_size_budget_met": false,
+    "edge_ready": false,
+    "estimated_energy_per_inference_mj": 8.954,
+    "estimated_daily_battery_impact_mwh": 0.0597
+  }
+}

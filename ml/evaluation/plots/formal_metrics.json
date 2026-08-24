@@ -1,0 +1,131 @@
+{
+  "12h": {
+    "horizon_hours": 12,
+    "prevalence": 0.04398954659700394,
+    "auroc": {
+      "value": 0.8640386116060352,
+      "ci_95_lower": 0.8440709926605389,
+      "ci_95_upper": 0.8835518286614998,
+      "ci_half": 0.019740418000480486
+    },
+    "pr_auc": {
+      "value": 0.3773370138655705,
+      "ci_95_lower": 0.33382952870856075,
+      "ci_95_upper": 0.4212249497513325,
+      "ci_half": 0.04369771052138588
+    },
+    "brier_score": {
+      "uncalibrated": 0.03704148147755048,
+      "calibrated": 0.03811788958165077
+    },
+    "calibration": {
+      "temperature_scaling": {
+        "optimal_temperature": 0.8155418038368225
+      },
+      "uncalibrated": {
+        "ece": 0.017742610945470163,
+        "mce": 0.5219678282737732
+      },
+      "calibrated": {
+        "ece": 0.026796838995929197,
+        "mce": 0.5244446992874146,
+        "delta_ece": 0.009054228050459034
+      }
+    },
+    "operating_points": {
+      "far_threshold_0.5": 0.020865603644646926,
+      "optimal_threshold": 0.053395867347717285,
+      "optimal_far": 0.08027334851936219,
+      "optimal_sensitivity": 0.7069306930693069,
+      "optimal_f1": 0.40963855421686746,
+      "sensitivity_at_80_specificity": 0.7643564356435644,
+      "precision_at_80_recall": 0.1091644204851752
+    }
+  },
+  "24h": {
+    "horizon_hours": 24,
+    "prevalence": 0.057055748999118805,
+    "auroc": {
+      "value": 0.8386837085485606,
+      "ci_95_lower": 0.819417157601342,
+      "ci_95_upper": 0.8580209468588207,
+      "ci_half": 0.019301894628739324
+    },
+    "pr_auc": {
+      "value": 0.36652324621718013,
+      "ci_95_lower": 0.32956783360345226,
+      "ci_95_upper": 0.4050398020407872,
+      "ci_half": 0.03773598421866747
+    },
+    "brier_score": {
+      "uncalibrated": 0.04944216722008263,
+      "calibrated": 0.050047123691218366
+    },
+    "calibration": {
+      "temperature_scaling": {
+        "optimal_temperature": 0.8790416121482849
+      },
+      "uncalibrated": {
+        "ece": 0.026052004940003055,
+        "mce": 0.4676205813884735
+      },
+      "calibrated": {
+        "ece": 0.03022840238640325,
+        "mce": 0.4806129038333893,
+        "delta_ece": 0.004176397446400196
+      }
+    },
+    "operating_points": {
+      "far_threshold_0.5": 0.02928406466512702,
+      "optimal_threshold": 0.06290287524461746,
+      "optimal_far": 0.11140877598152425,
+      "optimal_sensitivity": 0.6763358778625954,
+      "optimal_f1": 0.3845486111111111,
+      "sensitivity_at_80_specificity": 0.7221374045801526,
+      "precision_at_80_recall": 0.13767735155018393
+    }
+  },
+  "48h": {
+    "horizon_hours": 48,
+    "prevalence": 0.07186411321163177,
+    "auroc": {
+      "value": 0.8093396470571506,
+      "ci_95_lower": 0.7908399691392389,
+      "ci_95_upper": 0.8269575722013381,
+      "ci_half": 0.018058801531049606
+    },
+    "pr_auc": {
+      "value": 0.39559858808486903,
+      "ci_95_lower": 0.36044553162459814,
+      "ci_95_upper": 0.4310886892395378,
+      "ci_half": 0.03532157880746983
+    },
+    "brier_score": {
+      "uncalibrated": 0.06538379285207849,
+      "calibrated": 0.06568327582679052
+    },
+    "calibration": {
+      "temperature_scaling": {
+        "optimal_temperature": 0.8932815194129944
+      },
+      "uncalibrated": {
+        "ece": 0.04940164238717472,
+        "mce": 0.41729915142059326
+      },
+      "calibrated": {
+        "ece": 0.05156774578229864,
+        "mce": 0.4283766448497772,
+        "delta_ece": 0.0021661033951239222
+      }
+    },
+    "operating_points": {
+      "far_threshold_0.5": 0.04429845143125293,
+      "optimal_threshold": 0.12297441065311432,
+      "optimal_far": 0.129892069450962,
+      "optimal_sensitivity": 0.6121212121212121,
+      "optimal_f1": 0.37214443625644805,
+      "sensitivity_at_80_specificity": 0.6375757575757576,
+      "precision_at_80_recall": 0.14158163265306123
+    }
+  }
+}
