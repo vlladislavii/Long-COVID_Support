@@ -1,0 +1,208 @@
+{
+  "timestamp": "2026-08-25T19:13:20Z",
+  "device": "cpu",
+  "dry_run": true,
+  "dataset_split": {
+    "n_train": 70,
+    "n_val": 15,
+    "n_test": 15
+  },
+  "models": {
+    "Logistic Regression": {
+      "metrics": {
+        "12h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.1146
+        },
+        "24h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.005
+        },
+        "48h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.005
+        },
+        "macro_avg": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.0415
+        }
+      },
+      "train_time_sec": 0.0317,
+      "total_infer_time_sec": 0.0006,
+      "inference_latency_ms": 0.0393,
+      "type": "Tabular Linear"
+    },
+    "Random Forest": {
+      "metrics": {
+        "12h": {
+          "auroc": 0.9615,
+          "pr_auc": 0.8333,
+          "brier_score": 0.0585
+        },
+        "24h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.0126
+        },
+        "48h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.0216
+        },
+        "macro_avg": {
+          "auroc": 0.9872,
+          "pr_auc": 0.9444,
+          "brier_score": 0.0309
+        }
+      },
+      "train_time_sec": 0.0695,
+      "total_infer_time_sec": 0.0423,
+      "inference_latency_ms": 2.8192,
+      "type": "Tabular Ensemble"
+    },
+    "XGBoost": {
+      "metrics": {
+        "12h": {
+          "auroc": 0.9038,
+          "pr_auc": 0.5,
+          "brier_score": 0.1572
+        },
+        "24h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.1345
+        },
+        "48h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.1311
+        },
+        "macro_avg": {
+          "auroc": 0.9679,
+          "pr_auc": 0.8333,
+          "brier_score": 0.1409
+        }
+      },
+      "train_time_sec": 1.6214,
+      "total_infer_time_sec": 0.0016,
+      "inference_latency_ms": 0.1073,
+      "type": "Tabular Gradient Boosting"
+    },
+    "1D-CNN": {
+      "metrics": {
+        "12h": {
+          "auroc": 0.8077,
+          "pr_auc": 0.4167,
+          "brier_score": 0.2531
+        },
+        "24h": {
+          "auroc": 0.9091,
+          "pr_auc": 0.7708,
+          "brier_score": 0.2596
+        },
+        "48h": {
+          "auroc": 0.9773,
+          "pr_auc": 0.95,
+          "brier_score": 0.2603
+        },
+        "macro_avg": {
+          "auroc": 0.898,
+          "pr_auc": 0.7125,
+          "brier_score": 0.2577
+        }
+      },
+      "train_time_sec": 1.209,
+      "total_infer_time_sec": 0.002,
+      "inference_latency_ms": 0.1337,
+      "type": "Deep Learning (Temporal Convolutions)"
+    },
+    "LSTM": {
+      "metrics": {
+        "12h": {
+          "auroc": 0.3077,
+          "pr_auc": 0.15,
+          "brier_score": 0.2843
+        },
+        "24h": {
+          "auroc": 0.9091,
+          "pr_auc": 0.875,
+          "brier_score": 0.2426
+        },
+        "48h": {
+          "auroc": 1.0,
+          "pr_auc": 1.0,
+          "brier_score": 0.2669
+        },
+        "macro_avg": {
+          "auroc": 0.7389,
+          "pr_auc": 0.675,
+          "brier_score": 0.2646
+        }
+      },
+      "train_time_sec": 0.374,
+      "total_infer_time_sec": 0.0126,
+      "inference_latency_ms": 0.8426,
+      "type": "Deep Learning (Recurrent)"
+    },
+    "GRU": {
+      "metrics": {
+        "12h": {
+          "auroc": 0.4615,
+          "pr_auc": 0.2019,
+          "brier_score": 0.2718
+        },
+        "24h": {
+          "auroc": 0.7727,
+          "pr_auc": 0.6875,
+          "brier_score": 0.2628
+        },
+        "48h": {
+          "auroc": 0.75,
+          "pr_auc": 0.8167,
+          "brier_score": 0.2685
+        },
+        "macro_avg": {
+          "auroc": 0.6614,
+          "pr_auc": 0.5687,
+          "brier_score": 0.2677
+        }
+      },
+      "train_time_sec": 0.7942,
+      "total_infer_time_sec": 0.0418,
+      "inference_latency_ms": 2.7854,
+      "type": "Deep Learning (Recurrent)"
+    },
+    "PatchTST (Ours)": {
+      "metrics": {
+        "12h": {
+          "auroc": 0.8077,
+          "pr_auc": 0.3667,
+          "brier_score": 0.1271
+        },
+        "24h": {
+          "auroc": 0.9318,
+          "pr_auc": 0.8042,
+          "brier_score": 0.1208
+        },
+        "48h": {
+          "auroc": 0.9318,
+          "pr_auc": 0.8042,
+          "brier_score": 0.088
+        },
+        "macro_avg": {
+          "auroc": 0.8904,
+          "pr_auc": 0.6584,
+          "brier_score": 0.112
+        }
+      },
+      "train_time_sec": 0.0,
+      "total_infer_time_sec": 0.1177,
+      "inference_latency_ms": 7.8434,
+      "type": "Self-Supervised Foundation Model"
+    }
+  }
+}
