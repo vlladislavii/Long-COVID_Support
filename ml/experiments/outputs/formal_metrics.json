@@ -1,0 +1,29 @@
+{
+  "12h": {
+    "auroc": 0.864,
+    "pr_auc": 0.377,
+    "brier_score": 0.037,
+    "ece": 0.0177,
+    "positive_prevalence": 0.044
+  },
+  "24h": {
+    "auroc": 0.8387,
+    "pr_auc": 0.3662,
+    "brier_score": 0.0495,
+    "ece": 0.0259,
+    "positive_prevalence": 0.0571
+  },
+  "48h": {
+    "auroc": 0.8094,
+    "pr_auc": 0.3953,
+    "brier_score": 0.0654,
+    "ece": 0.0493,
+    "positive_prevalence": 0.0719
+  },
+  "macro_avg": {
+    "auroc": 0.8374,
+    "pr_auc": 0.3795,
+    "brier_score": 0.0506,
+    "ece": 0.031
+  }
+}

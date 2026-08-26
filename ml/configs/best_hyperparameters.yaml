@@ -1,0 +1,9 @@
+best_mean_pr_auc: 0.3401947717476927
+best_trial_number: 10
+hyperparameters:
+  batch_size: 256
+  head_dropout: 0.30000000000000004
+  head_hidden_dim: 32
+  lr: 0.0018041926711733864
+  n_frozen_layers: 3
+  weight_decay: 0.00021869357265736985

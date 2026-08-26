@@ -41,7 +41,7 @@ class PatchTSTEncoder(nn.Module):
         super().__init__()
         self.pos_encoder = PositionalEncoding(d_model)
         encoder_layer = nn.TransformerEncoderLayer(
-            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu"
+            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu", norm_first=True
         )
         self.transformer_encoder = nn.TransformerEncoder(encoder_layer, num_layers=n_layers)
         self.norm = nn.LayerNorm(d_model)
@@ -56,7 +56,7 @@ class PatchTSTDecoder(nn.Module):
         super().__init__()
         self.pos_encoder = PositionalEncoding(d_model)
         decoder_layer = nn.TransformerEncoderLayer(
-            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu"
+            d_model=d_model, nhead=n_heads, dropout=dropout, batch_first=True, activation="gelu", norm_first=True
         )
         self.transformer_decoder = nn.TransformerEncoder(decoder_layer, num_layers=n_layers)
         self.norm = nn.LayerNorm(d_model)

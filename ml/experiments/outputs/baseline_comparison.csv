@@ -1,0 +1,29 @@
+Model,Model_Type,Horizon,AUROC,PR_AUC,Brier_Score,Train_Time_Sec,Total_Infer_Time_Sec,Inference_Latency_ms_per_sample
+Logistic Regression,Tabular Linear,12h,0.9466,0.7203,0.0488,1.8729,0.0072,0.0006
+Logistic Regression,Tabular Linear,24h,0.9349,0.6292,0.0766,1.8729,0.0072,0.0006
+Logistic Regression,Tabular Linear,48h,0.8831,0.5416,0.1162,1.8729,0.0072,0.0006
+Logistic Regression,Tabular Linear,macro_avg,0.9215,0.6304,0.0805,1.8729,0.0072,0.0006
+Random Forest,Tabular Ensemble,12h,0.9313,0.6939,0.024,2.0788,0.0859,0.0075
+Random Forest,Tabular Ensemble,24h,0.9122,0.6777,0.0322,2.0788,0.0859,0.0075
+Random Forest,Tabular Ensemble,48h,0.8834,0.6005,0.0456,2.0788,0.0859,0.0075
+Random Forest,Tabular Ensemble,macro_avg,0.909,0.6574,0.0339,2.0788,0.0859,0.0075
+XGBoost,Tabular Gradient Boosting,12h,0.9297,0.6805,0.0371,1.7019,0.0135,0.0012
+XGBoost,Tabular Gradient Boosting,24h,0.9226,0.6161,0.0434,1.7019,0.0135,0.0012
+XGBoost,Tabular Gradient Boosting,48h,0.8854,0.6465,0.0462,1.7019,0.0135,0.0012
+XGBoost,Tabular Gradient Boosting,macro_avg,0.9126,0.6477,0.0422,1.7019,0.0135,0.0012
+1D-CNN,Deep Learning (Temporal Convolutions),12h,0.8837,0.5779,0.0348,12.9425,0.1421,0.0124
+1D-CNN,Deep Learning (Temporal Convolutions),24h,0.8565,0.5342,0.0438,12.9425,0.1421,0.0124
+1D-CNN,Deep Learning (Temporal Convolutions),48h,0.8119,0.4626,0.0629,12.9425,0.1421,0.0124
+1D-CNN,Deep Learning (Temporal Convolutions),macro_avg,0.8507,0.5249,0.0472,12.9425,0.1421,0.0124
+LSTM,Deep Learning (Recurrent),12h,0.9256,0.6284,0.0324,25.2812,0.2483,0.0216
+LSTM,Deep Learning (Recurrent),24h,0.8964,0.5928,0.0436,25.2812,0.2483,0.0216
+LSTM,Deep Learning (Recurrent),48h,0.8738,0.625,0.05,25.2812,0.2483,0.0216
+LSTM,Deep Learning (Recurrent),macro_avg,0.8986,0.6154,0.042,25.2812,0.2483,0.0216
+GRU,Deep Learning (Recurrent),12h,0.9368,0.6419,0.0324,24.4583,0.2517,0.0219
+GRU,Deep Learning (Recurrent),24h,0.9084,0.5803,0.0502,24.4583,0.2517,0.0219
+GRU,Deep Learning (Recurrent),48h,0.8806,0.5585,0.0697,24.4583,0.2517,0.0219
+GRU,Deep Learning (Recurrent),macro_avg,0.9086,0.5936,0.0508,24.4583,0.2517,0.0219
+PatchTST (Ours),Self-Supervised Foundation Model,12h,0.8641,0.3772,0.0371,0.0,3.6587,0.3187
+PatchTST (Ours),Self-Supervised Foundation Model,24h,0.8388,0.3666,0.0494,0.0,3.6587,0.3187
+PatchTST (Ours),Self-Supervised Foundation Model,48h,0.8094,0.3957,0.0654,0.0,3.6587,0.3187
+PatchTST (Ours),Self-Supervised Foundation Model,macro_avg,0.8374,0.3798,0.0506,0.0,3.6587,0.3187

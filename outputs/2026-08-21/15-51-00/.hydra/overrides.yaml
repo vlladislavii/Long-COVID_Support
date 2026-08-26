@@ -1,0 +1,2 @@
+- pretrain.epochs=3
+- pretrain.warmup_epochs=1
