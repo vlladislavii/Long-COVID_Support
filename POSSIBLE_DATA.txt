@@ -1,5 +1,0 @@
-1. csv file ("user_health_data_per_minute.csv.gz") in /util
-2. https://www.kaggle.com/code/vbmokin/tse2020-roberta-0-7175-prlb-outlier-analysis (seems like not even data, but study methods...)
-3. https://www.kaggle.com/datasets/ylmzasel/post-covid-conditions-dataset/data
-4. https://scholar.google.ro/scholar?as_ylo=2025&q=long+covid+dataset&hl=en&as_sdt=0,5 (seems to be a search query, not a dataset, you van check and maybe find more proper one)
-5. https://osf.io/85rxq/overview?view_only=ee8e941ba2c24f31b2c6fe0efebfc4f2 (with documentation https://www.mdpi.com/2306-5729/10/12/198)

@@ -77,3 +77,4 @@ htmlcov/
 
 *.csv
 util/old/*
+outputs/
