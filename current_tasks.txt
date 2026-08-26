@@ -1,0 +1,7 @@
+  1. Privacy-Preserving Federated Training: We need to implement a basic Federated Learning simulation (e.g., using the flwr library) to prove the model can    
+  train across distributed hospitals without sharing raw patient data.
+  to prove that our custom PatchTST model is actually superior
+
+  4. Statistical Testing: We need a script that trains the model using 5 different random seeds and calculates the standard deviation / confidence intervals.   
+
+  7. Hyperparameter Optimization: We need a script (like optuna_tune.py) that searches for the best learning rate and layer sizes.

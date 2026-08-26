@@ -1,0 +1,2 @@
+- federated.n_rounds=10
+- federated.local_epochs=1

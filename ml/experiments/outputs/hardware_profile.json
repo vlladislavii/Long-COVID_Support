@@ -1,0 +1,85 @@
+{
+  "parameters": {
+    "total": 4756495,
+    "trainable": 2384399,
+    "frozen": 2372096
+  },
+  "checkpoint_size_mb": 23.07,
+  "devices": {
+    "cpu": {
+      "device_name": "CPU",
+      "single_sample_latency": {
+        "mean_ms": 8.7313,
+        "std_ms": 1.3759,
+        "median_p50_ms": 9.0694,
+        "p95_ms": 10.5789,
+        "p99_ms": 10.9043,
+        "min_ms": 6.0151,
+        "max_ms": 10.994
+      },
+      "throughput_by_batch": {
+        "batch_1": {
+          "batch_size": 1,
+          "samples_per_sec": 118.59,
+          "latency_ms_per_sample": 8.4322
+        },
+        "batch_8": {
+          "batch_size": 8,
+          "samples_per_sec": 159.74,
+          "latency_ms_per_sample": 6.2603
+        },
+        "batch_32": {
+          "batch_size": 32,
+          "samples_per_sec": 131.51,
+          "latency_ms_per_sample": 7.6042
+        }
+      },
+      "peak_memory_mb": 0.0
+    },
+    "cuda": {
+      "device_name": "NVIDIA GeForce RTX 3070",
+      "single_sample_latency": {
+        "mean_ms": 3.7944,
+        "std_ms": 1.9021,
+        "median_p50_ms": 3.7838,
+        "p95_ms": 8.0793,
+        "p99_ms": 13.1938,
+        "min_ms": 2.3318,
+        "max_ms": 14.7374
+      },
+      "throughput_by_batch": {
+        "batch_1": {
+          "batch_size": 1,
+          "samples_per_sec": 251.13,
+          "latency_ms_per_sample": 3.982
+        },
+        "batch_8": {
+          "batch_size": 8,
+          "samples_per_sec": 2153.63,
+          "latency_ms_per_sample": 0.4643
+        },
+        "batch_32": {
+          "batch_size": 32,
+          "samples_per_sec": 2943.3,
+          "latency_ms_per_sample": 0.3398
+        },
+        "batch_64": {
+          "batch_size": 64,
+          "samples_per_sec": 3090.94,
+          "latency_ms_per_sample": 0.3235
+        },
+        "batch_128": {
+          "batch_size": 128,
+          "samples_per_sec": 3221.86,
+          "latency_ms_per_sample": 0.3104
+        },
+        "batch_256": {
+          "batch_size": 256,
+          "samples_per_sec": 3252.01,
+          "latency_ms_per_sample": 0.3075
+        }
+      },
+      "peak_memory_mb": 5011.66
+    }
+  }
+}
