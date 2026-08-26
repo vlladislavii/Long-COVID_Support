@@ -9,3 +9,11 @@
     cd mobile
     npm install
     npm run start
+
+    # Terminal 3 (ML Experiments)
+    cd ml
+    python -m venv venv
+    venv\Scripts\activate
+    pip install -r requirements.txt
+    cd ..
+    python ml/experiments/run_all_experiments.py --dry-run
