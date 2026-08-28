@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { View, Text, StyleSheet, PanResponder } from 'react-native';
+import { View, Text, StyleSheet, PanResponder, DimensionValue } from 'react-native';
 
 interface SymptomSliderProps {
   label: string;
@@ -33,7 +33,7 @@ export function SymptomSlider({ label, value, onValueChange, minLabel, maxLabel 
     onValueChange(Math.round(newValue));
   };
 
-  const fillWidth = `${(value / 10) * 100}%`;
+  const fillWidth = `${(value / 10) * 100}%` as DimensionValue;
 
   return (
     <View style={styles.container}>

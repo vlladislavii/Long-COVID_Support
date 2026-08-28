@@ -1,0 +1,204 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <style>
+    html, body { margin: 0; padding: 0; height: 100%; background: #0F1311; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: #E9EFEB;
+      -webkit-font-smoothing: antialiased;
+      text-wrap: pretty;
+    }
+    a { color: #3FB27C; text-decoration: none; }
+    a:hover { color: #5FC796; }
+    .num { font-variant-numeric: tabular-nums; }
+    .shap-label {
+      width: 124px;
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 500;
+      color: #9EAAA4;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .shap-track {
+      width: 128px;
+      flex-shrink: 0;
+      height: 10px;
+      background: #1E2522;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    .shap-bar { height: 100%; background: #8FA79C; border-radius: 5px; }
+    .shap-value {
+      width: 42px;
+      flex-shrink: 0;
+      text-align: right;
+      font-size: 11px;
+      font-weight: 600;
+      color: #9EAAA4;
+    }
+    .shap-row { display: flex; align-items: center; gap: 8px; height: 22px; }
+  </style>
+</helmet>
+
+<div style="width: 390px; min-height: 100vh; background: #0F1311; display: flex; flex-direction: column;">
+
+  <div style="height: 56px; flex-shrink: 0; background: #131816; border-bottom: 1px solid #262E2A; display: flex; align-items: center; padding: 0 20px;">
+    <div style="font-size: 17px; font-weight: 600; letter-spacing: -0.2px; color: #E9EFEB;">Insights</div>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 20px 20px 24px;">
+
+    <div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px;">
+      <div style="font-size: 26px; font-weight: 700; letter-spacing: -0.6px; line-height: 30px; color: #E9EFEB;">Why is my risk this level?</div>
+      <div style="font-size: 14px; line-height: 20px; color: #9EAAA4;">The signals from your watch and check-ins that the model leaned on most for today's forecast.</div>
+    </div>
+
+    <!-- Signal influence: magnitude only, ranked -->
+    <div style="background: #171C19; border: 1px solid #262E2A; border-radius: 16px; padding: 20px;">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-size: 16px; font-weight: 600; letter-spacing: -0.1px; color: #E9EFEB;">Signal influence</div>
+        <div style="font-size: 13px; line-height: 17px; color: #9EAAA4;">Each signal's share of the model's total attention, strongest first.</div>
+      </div>
+
+      <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 18px;">
+
+        <div class="shap-row">
+          <div class="shap-label">HRV (RMSSD)</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 128px;"></div></div>
+          <div class="shap-value num">18.4%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Heart Rate</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 106px;"></div></div>
+          <div class="shap-value num">15.2%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Fatigue Severity</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 88px;"></div></div>
+          <div class="shap-value num">12.7%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Sleep Quality</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 76px;"></div></div>
+          <div class="shap-value num">10.9%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Steps</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 67px;"></div></div>
+          <div class="shap-value num">9.6%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Body Temperature</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 58px;"></div></div>
+          <div class="shap-value num">8.3%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Breathing Difficulty</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 49px;"></div></div>
+          <div class="shap-value num">7.1%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Brain Fog</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 43px;"></div></div>
+          <div class="shap-value num">6.2%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Pain Level</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 38px;"></div></div>
+          <div class="shap-value num">5.4%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Blood Oxygen (SpO2)</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 26px;"></div></div>
+          <div class="shap-value num">3.8%</div>
+        </div>
+
+        <div class="shap-row">
+          <div class="shap-label">Data Completeness</div>
+          <div class="shap-track"><div class="shap-bar" style="width: 17px;"></div></div>
+          <div class="shap-value num">2.4%</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Model confidence -->
+    <div style="background: #171C19; border: 1px solid #262E2A; border-radius: 16px; padding: 20px;">
+      <div style="display: flex; flex-direction: column; gap: 4px;">
+        <div style="font-size: 16px; font-weight: 600; letter-spacing: -0.1px; color: #E9EFEB;">Model confidence</div>
+        <div style="font-size: 13px; line-height: 17px; color: #9EAAA4;">How certain the model is about today's forecast.</div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px;">
+        <div style="background: #1E2522; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px;">
+          <div style="font-size: 11px; font-weight: 600; color: #9EAAA4;">Uncertainty</div>
+          <div class="num" style="font-size: 21px; font-weight: 700; letter-spacing: -0.4px; color: #E9EFEB;">±4.2%</div>
+        </div>
+        <div style="background: #1E2522; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px;">
+          <div style="font-size: 11px; font-weight: 600; color: #9EAAA4;">Model version</div>
+          <div class="num" style="font-size: 21px; font-weight: 700; letter-spacing: -0.4px; color: #E9EFEB;">v1.4.2</div>
+        </div>
+      </div>
+
+      <div style="height: 8px; border-radius: 4px; background: #1E2522; overflow: hidden; margin-top: 16px;">
+        <div style="width: 95.8%; height: 100%; border-radius: 4px; background: #3FB27C;"></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; margin-top: 7px;">
+        <div style="font-size: 11px; color: #6C7A74;">Low confidence</div>
+        <div style="font-size: 11px; color: #6C7A74;">High confidence</div>
+      </div>
+    </div>
+
+    <!-- About -->
+    <div style="background: #1E2522; border: 1px solid #2C3531; border-radius: 16px; padding: 18px 20px;">
+      <div style="display: flex; align-items: center; gap: 8px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9EAAA4" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path></svg>
+        <div style="font-size: 13px; font-weight: 600; color: #E9EFEB;">About these insights</div>
+      </div>
+      <div style="font-size: 13px; line-height: 19px; color: #9EAAA4; margin-top: 9px;">Influence is measured by muting each signal in turn and seeing how far the model's output moves. It tells you which signals mattered, not whether they pushed your risk up or down. This is a research tool — always consult your healthcare provider for medical decisions.</div>
+    </div>
+
+  </div>
+
+  <div style="height: 84px; flex-shrink: 0; background: #131816; border-top: 1px solid #262E2A; display: flex; align-items: flex-start; padding: 11px 8px 0;">
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #7B8882;">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3.5l2-6 4 12 2.5-6H21"></path></svg>
+      <div style="font-size: 11px; font-weight: 600;">Dashboard</div>
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #7B8882;">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4.5" width="14" height="16.5" rx="3"></rect><path d="M9.5 3.5h5v3h-5z"></path><path d="M9 12h6"></path><path d="M9 16h3.5"></path></svg>
+      <div style="font-size: 11px; font-weight: 600;">Log</div>
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #3FB27C;">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19.5v-6"></path><path d="M12 19.5v-14"></path><path d="M19 19.5v-9"></path></svg>
+      <div style="font-size: 11px; font-weight: 600;">Insights</div>
+    </div>
+    <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 5px; color: #7B8882;">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 21.5 20H2.5z"></path><path d="M12 10.5v4"></path><path d="M12 17.5h.01"></path></svg>
+      <div style="font-size: 11px; font-weight: 600;">Alerts</div>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+</body>
+</html>

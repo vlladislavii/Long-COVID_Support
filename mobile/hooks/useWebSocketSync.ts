@@ -12,7 +12,7 @@ export const useWebSocketSync = (patientId: string | null, onSyncRequired: () =>
     if (!patientId) return;
 
     let ws: WebSocket;
-    let reconnectTimer: NodeJS.Timeout;
+    let reconnectTimer: ReturnType<typeof setTimeout>;
 
     const connect = () => {
       ws = new WebSocket(getWsUrl(patientId));

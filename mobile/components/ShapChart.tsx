@@ -1,49 +1,43 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { colors, space, tabular } from '../theme';
 
 interface ShapChartProps {
   shapValues: Record<string, number>;
 }
 
+/**
+ * Ranked signal influence.
+ *
+ * The backend computes these as perturbation importance — the ABSOLUTE change
+ * in the model logit when a channel is zeroed (see inference.py `_compute_shap`)
+ * — then normalises them so they sum to 100. They therefore carry magnitude
+ * only, never direction, so this is a ranking rather than a diverging chart, and
+ * the bars use a neutral mark so the risk colours stay reserved for risk.
+ */
 export function ShapChart({ shapValues }: ShapChartProps) {
-  // Sort features by absolute value, highest first
-  const sortedFeatures = Object.entries(shapValues)
-    .sort(([, a], [, b]) => Math.abs(b) - Math.abs(a));
-    
-  // Find max value to normalize bar widths
-  const maxValue = Math.max(...sortedFeatures.map(([, val]) => Math.abs(val)), 1);
+  const sorted = Object.entries(shapValues).sort(
+    ([, a], [, b]) => Math.abs(b) - Math.abs(a)
+  );
 
-  const formatLabel = (key: string) => {
-    return key
-      .split('_')
-      .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(' ');
-  };
+  // Bars are scaled against the strongest signal, so the ranking stays readable
+  // even when influence is spread evenly across a dozen channels.
+  const max = Math.max(...sorted.map(([, value]) => Math.abs(value)), 0.01);
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Feature Importance</Text>
-      {sortedFeatures.map(([key, value]) => {
-        // The value is already a percentage (0-100), so use it directly for the width
-        const widthPercentage = `${Math.abs(value)}%`;
-        const isPositive = value >= 0;
+      {sorted.map(([key, value]) => {
+        const magnitude = Math.abs(value);
         return (
           <View key={key} style={styles.row}>
             <Text style={styles.label} numberOfLines={1}>
-              {formatLabel(key)}
+              {key}
             </Text>
-            <View style={styles.barTrack}>
-              <View 
-                style={[
-                  styles.bar, 
-                  { 
-                    width: widthPercentage,
-                    backgroundColor: isPositive ? '#2D8A4E' : '#C25050'
-                  }
-                ]} 
-              />
+            <View style={styles.track}>
+              <View style={[styles.bar, { flex: magnitude }]} />
+              <View style={{ flex: Math.max(max - magnitude, 0) }} />
             </View>
-            <Text style={styles.valueText}>{value.toFixed(1)}%</Text>
+            <Text style={styles.value}>{magnitude.toFixed(1)}%</Text>
           </View>
         );
       })}
@@ -53,52 +47,39 @@ export function ShapChart({ shapValues }: ShapChartProps) {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#FFFFFF',
-    padding: 20,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-    marginVertical: 10,
-  },
-  title: {
-    color: '#1A3C2A',
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 16,
+    gap: space.sm,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
+    gap: space.sm,
+    height: 22,
   },
   label: {
-    flex: 2,
-    color: '#4A6B5A',
-    fontSize: 14,
+    width: 120,
+    fontSize: 12,
     fontWeight: '500',
-    paddingRight: 8,
+    color: colors.textMuted,
   },
-  barTrack: {
-    flex: 3,
-    height: 12,
-    backgroundColor: '#F5F5F5',
-    borderRadius: 6,
+  track: {
+    flex: 1,
+    flexDirection: 'row',
+    height: 10,
+    backgroundColor: colors.inset,
+    borderRadius: 5,
     overflow: 'hidden',
-    justifyContent: 'center',
   },
   bar: {
     height: '100%',
-    borderRadius: 6,
+    backgroundColor: colors.chartMark,
+    borderRadius: 5,
   },
-  valueText: {
-    flex: 1,
+  value: {
+    width: 42,
     textAlign: 'right',
-    color: '#1A3C2A',
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: '600',
-    paddingLeft: 8,
-  }
+    color: colors.textMuted,
+    ...tabular,
+  },
 });

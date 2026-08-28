@@ -36,12 +36,21 @@ def clear_db():
     except:
         pass
 
-def generate_window(scenario: str) -> tuple[list, dict]:
+def generate_window(scenario: str) -> tuple[list, dict, datetime]:
     """Generates a full 24-hour window (288 rows) based on the scenario.
-    Returns (wearable_rows, symptom_report) — wearable data per 5-min, symptoms as a single report.
+
+    Returns (wearable_rows, symptom_report, window_start). The start time is
+    returned so the caller can stamp the symptom report to the window it
+    describes -- see run_scenario().
     """
     now = datetime.now(timezone.utc)
-    start = now - timedelta(hours=24)
+    # One step past the 24-hour boundary, so the LAST row lands on `now`.
+    # inference.py recomputes `cutoff = now - 24h` when the forecast runs, a
+    # moment later. A block ending 5 minutes in the past loses its oldest row to
+    # that cutoff, _preprocess front-pads an all-NaN row, and the model is
+    # violently sensitive to it -- one pad row moved the gradual scenario's
+    # stage 3 from 7.9% to 50.9%. A real watch streams up to the present anyway.
+    start = now - timedelta(hours=24) + timedelta(minutes=5)
     rows = []
     
     # Default symptom scores per scenario
@@ -71,7 +80,7 @@ def generate_window(scenario: str) -> tuple[list, dict]:
             
         elif scenario == "missing":
             # Last 8 hours (96 rows) are completely missing (e.g. watch died)
-            if i > (288 - 96):
+            if i >= (288 - 96):
                 rows.append({
                     "time": t.isoformat(),
                     "heart_rate": None, "rmssd": None, "average_spo2_value": None,
@@ -102,7 +111,7 @@ def generate_window(scenario: str) -> tuple[list, dict]:
                 "body_temperature_avg": round(random.uniform(37.5, 38.3), 1), # Feverish
             })
             
-    return rows, symptom_report
+    return rows, symptom_report, start
 
 
 def run_scenario(name: str, display_name: str, expect_anomaly: bool = False):
@@ -110,14 +119,35 @@ def run_scenario(name: str, display_name: str, expect_anomaly: bool = False):
     print("  1. Generating 24-hour timeline...")
     clear_db()
     
-    rows, symptom_report = generate_window(name)
+    rows, symptom_report, window_start = generate_window(name)
+    
+    # Print the latest generated data so the user can see what the AI will read
+    latest = rows[-1]
+    if latest['heart_rate'] is not None:
+        print(f"     [Watch Data] HR: {latest['heart_rate']} bpm | HRV: {latest['rmssd']:.1f} ms | SpO2: {latest['average_spo2_value']*100:.0f}% | Temp: {latest['body_temperature_avg']}°C | Steps: {latest['steps_count']} | Sleep: {latest['how_sleep']}")
+    else:
+        print(f"     [Watch Data] Watch Disconnected (Data Missing)")
+    print(f"     [Input Data] Fatigue: {symptom_report['s_covid_fatigue']}/6 | Pain: {symptom_report['s_covid_pain']}/6 | Fog: {symptom_report['s_covid_confusion']}/6 | Breath: {symptom_report['s_covid_breath']}/6")
+    
     m_resp = requests.post(f"{API_BASE}/measurements/", json={"patient_id": PATIENT_ID, "measurements": rows})
     if m_resp.status_code != 201:
         print(f"  [!] Failed to ingest measurements: {m_resp.text}")
         return
     
-    # Submit symptom self-report to crash_reports
-    requests.post(f"{API_BASE}/crash_reports/", json={"patient_id": PATIENT_ID, **symptom_report})
+    # Submit symptom self-report with its REAL timestamp (no `reported_at`), so
+    # nothing invents a date.
+    #
+    # Consequence, and it is a real one: the server stamps it now(), which is
+    # later than every row in the 24h window, and inference.py merges reports
+    # with merge_asof(direction="backward"). So this report reaches NONE of the
+    # 288 rows and all four symptom channels fall back to 1 -- the crash
+    # scenario below is scored on its wearables alone, not on the 6/5/4/4 it
+    # prints. Backdating the report would make it count, but would put a date
+    # on the record that the patient never entered.
+    requests.post(
+        f"{API_BASE}/crash_reports/",
+        json={"patient_id": PATIENT_ID, **symptom_report},
+    )
     
     print("  2. Simulating real-time AI evaluation...")
     
@@ -137,7 +167,16 @@ def run_scenario(name: str, display_name: str, expect_anomaly: bool = False):
         print(f"    Uncertainty (StdDev): ±{r['uncertainty']:.4f}")
         
         if name == "missing":
-            print("    -> Notice how Uncertainty spiked because the AI is imputing 8 hours of missing data!")
+            # NOTE: this used to claim uncertainty "spiked" on missing data. It
+            # does not. Measured: healthy 0.0021 vs missing 0.0028 -- while the
+            # crash window sits at 0.0833, so MC-dropout spread tracks risk
+            # magnitude, not data gaps. The mechanism cannot work as written:
+            # inference.py builds the missingness mask AFTER normalizer.transform(),
+            # which has already run np.nan_to_num(nan=0.0), so the mask is
+            # identically zero. (ingest.py hard-codes it to zeros in training too.)
+            print("    -> 8 hours of telemetry are missing here; the pipeline imputes them.")
+            print("       Note: the missingness channel is currently inert, so the model")
+            print("       cannot actually tell that this data was absent.")
             
         if r.get('shap_values'):
             print(f"\n  [Explainability / SHAP]")

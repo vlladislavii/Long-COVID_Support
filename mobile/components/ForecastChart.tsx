@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { colors, radius, space, tabular, riskLevel, riskColor } from '../theme';
 
 interface ForecastChartProps {
   risk12h: number;
@@ -8,100 +9,174 @@ interface ForecastChartProps {
   uncertainty: number;
 }
 
-export function ForecastChart({ risk12h, risk24h, risk48h, uncertainty }: ForecastChartProps) {
-  const renderBar = (value: number, label: string) => {
-    const heightPercentage = `${value * 100}%`;
-    
-    // Ensure uncertainty band stays within 0-100% bounds relative to the full track
-    // The uncertainty is added and subtracted from the value
-    const topLimit = Math.min(value + uncertainty, 1);
-    const bottomLimit = Math.max(value - uncertainty, 0);
-    const bandHeight = `${(topLimit - bottomLimit) * 100}%`;
-    const bandBottom = `${bottomLimit * 100}%`;
-    
-    return (
-      <View style={styles.barContainer}>
-        <Text style={styles.valueText}>{(value * 100).toFixed(1)}%</Text>
-        <View style={styles.barTrack}>
-          {/* Uncertainty band */}
-          <View style={[
-            styles.uncertaintyBand, 
-            { 
-              height: bandHeight,
-              bottom: bandBottom 
-            }
-          ]} />
-          {/* Main bar */}
-          <View style={[styles.barFill, { height: heightPercentage }]} />
-        </View>
-        <Text style={styles.labelText}>{label}</Text>
-      </View>
-    );
-  };
+const PLOT_HEIGHT = 150;
+const BAR_WIDTH = 46;
+/** Gridlines sit at the risk thresholds, so bar height reads against them. */
+const GUIDES = [0.7, 0.3];
+
+export function ForecastChart({
+  risk12h,
+  risk24h,
+  risk48h,
+  uncertainty,
+}: ForecastChartProps) {
+  const series = [
+    { label: '12h', value: risk12h },
+    { label: '24h', value: risk24h },
+    { label: '48h', value: risk48h },
+  ];
 
   return (
     <View style={styles.container}>
-      {renderBar(risk12h, '12h')}
-      {renderBar(risk24h, '24h')}
-      {renderBar(risk48h, '48h')}
+      <View style={styles.row}>
+        {series.map((point) => (
+          <Text key={point.label} style={styles.value}>
+            {(point.value * 100).toFixed(1)}%
+          </Text>
+        ))}
+      </View>
+
+      <View style={styles.plot}>
+        {GUIDES.map((guide) => (
+          <View
+            key={guide}
+            style={[styles.guide, { top: PLOT_HEIGHT * (1 - guide) }]}
+          />
+        ))}
+        <View style={[styles.guide, styles.baseline, { top: PLOT_HEIGHT - 1 }]} />
+
+        {GUIDES.map((guide) => (
+          <Text
+            key={guide}
+            style={[styles.guideLabel, { top: PLOT_HEIGHT * (1 - guide) - 7 }]}
+          >
+            {guide * 100}
+          </Text>
+        ))}
+
+        <View style={styles.bars}>
+          {series.map((point) => {
+            const clamped = Math.min(Math.max(point.value, 0), 1);
+            const bandLow = Math.max(clamped - uncertainty, 0);
+            const bandHigh = Math.min(clamped + uncertainty, 1);
+            return (
+              <View key={point.label} style={styles.barColumn}>
+                <View style={styles.track}>
+                  <View
+                    style={[
+                      styles.fill,
+                      {
+                        height: clamped * PLOT_HEIGHT,
+                        backgroundColor: riskColor[riskLevel(clamped)],
+                      },
+                    ]}
+                  />
+                  <View
+                    style={[
+                      styles.band,
+                      {
+                        bottom: bandLow * PLOT_HEIGHT,
+                        height: (bandHigh - bandLow) * PLOT_HEIGHT,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.row}>
+        {series.map((point) => (
+          <Text key={point.label} style={styles.label}>
+            {point.label}
+          </Text>
+        ))}
+      </View>
     </View>
   );
 }
 
+/** Leaves room for the gridline numbers down the right edge. */
+const AXIS_GUTTER = 26;
+
 const styles = StyleSheet.create({
   container: {
+    gap: space.sm,
+  },
+  row: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'flex-end',
-    height: 250,
-    backgroundColor: '#F0F9F4',
-    padding: 20,
-    borderRadius: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
-    marginVertical: 10,
+    paddingRight: AXIS_GUTTER,
   },
-  barContainer: {
-    alignItems: 'center',
-    height: '100%',
-    justifyContent: 'flex-end',
-    width: 60,
+  value: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text,
+    ...tabular,
   },
-  barTrack: {
-    width: 40,
-    height: 150,
-    backgroundColor: '#A8D5BA',
-    borderRadius: 8,
-    marginVertical: 10,
-    overflow: 'hidden',
-    position: 'relative',
-    justifyContent: 'flex-end',
-  },
-  barFill: {
-    width: '100%',
-    backgroundColor: '#2D8A4E',
-    position: 'absolute',
-    bottom: 0,
-    borderTopLeftRadius: 8,
-    borderTopRightRadius: 8,
-  },
-  uncertaintyBand: {
-    width: '100%',
-    backgroundColor: 'rgba(212, 160, 23, 0.5)',
-    position: 'absolute',
-    zIndex: 10,
-  },
-  valueText: {
-    color: '#1A3C2A',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-  labelText: {
-    color: '#4A6B5A',
-    fontSize: 14,
+  label: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 12,
     fontWeight: '500',
-  }
+    color: colors.textMuted,
+  },
+  plot: {
+    height: PLOT_HEIGHT,
+  },
+  guide: {
+    position: 'absolute',
+    left: 0,
+    right: AXIS_GUTTER,
+    height: 1,
+    backgroundColor: colors.line,
+  },
+  baseline: {
+    backgroundColor: colors.lineStrong,
+  },
+  guideLabel: {
+    position: 'absolute',
+    right: 0,
+    fontSize: 10,
+    color: colors.textDim,
+    ...tabular,
+  },
+  bars: {
+    position: 'absolute',
+    left: 0,
+    right: AXIS_GUTTER,
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+  },
+  barColumn: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  track: {
+    width: BAR_WIDTH,
+    height: PLOT_HEIGHT,
+    backgroundColor: colors.inset,
+    borderRadius: radius.chip,
+    overflow: 'hidden',
+    justifyContent: 'flex-end',
+  },
+  fill: {
+    width: '100%',
+    borderTopLeftRadius: 6,
+    borderTopRightRadius: 6,
+  },
+  // Model uncertainty, drawn over the bar as a pale band with hairline caps.
+  band: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(233, 239, 235, 0.13)',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(233, 239, 235, 0.34)',
+  },
 });

@@ -29,21 +29,37 @@ async def ingest_measurements(payload: MeasurementBatchCreate, db: AsyncSession 
     if rows:
         latest = sorted(rows, key=lambda x: x.time)[-1]
         from app.models.orm import Anomaly
+        from app.services.baselines import get_patient_baseline
+        from app.notifier import notifier
         
-        if latest.rmssd is not None and latest.rmssd < 25:
+        baseline = get_patient_baseline(str(payload.patient_id))
+        anomalies_created = False
+        
+        # Personalized HRV drop: if RMSSD is less than 60% of baseline (severe drop)
+        base_rmssd = baseline.get("rmssd", 50)
+        if latest.rmssd is not None and latest.rmssd < (base_rmssd * 0.60):
             db.add(Anomaly(
                 patient_id=payload.patient_id,
                 detected_at=latest.time,
                 signal_name="rmssd",
-                severity=0.89
+                severity=latest.rmssd
             ))
-        if latest.heart_rate is not None and latest.heart_rate > 90 and (latest.steps_count or 0) == 0:
+            anomalies_created = True
+            
+        # Personalized HR spike: if resting HR is 30% higher than baseline
+        base_hr = baseline.get("heart_rate", 65)
+        if latest.heart_rate is not None and latest.heart_rate > (base_hr * 1.30) and (latest.steps_count or 0) == 0:
             db.add(Anomaly(
                 patient_id=payload.patient_id,
                 detected_at=latest.time,
                 signal_name="heart_rate",
-                severity=0.75
+                severity=float(latest.heart_rate)
             ))
+            anomalies_created = True
+            
+        if anomalies_created:
+            await db.commit()
+            await notifier.notify(str(payload.patient_id))
             
     await db.commit()
     return rows

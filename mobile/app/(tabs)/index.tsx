@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
@@ -6,42 +6,91 @@ import {
   RefreshControl,
   StyleSheet,
   ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
 import { RiskBadge } from '../../components/RiskBadge';
 import { ForecastChart } from '../../components/ForecastChart';
+import { RiskTrendChart } from '../../components/RiskTrendChart';
 import { AnomalyAlert } from '../../components/AnomalyAlert';
 import { usePredictions } from '../../hooks/usePredictions';
 import { useAnomalies } from '../../hooks/useAnomalies';
 import { useAuth } from '../../hooks/useAuth';
 import { useVitals } from '../../hooks/useVitals';
 import { useWebSocketSync } from '../../hooks/useWebSocketSync';
+import { colors, radius, space, tabular } from '../../theme';
 
-const COLORS = {
-  primary: '#2D8A4E',
-  lightGreenBg: '#F0F9F4',
-  muted: '#A8D5BA',
-  darkText: '#1A3C2A',
-  bodyText: '#4A6B5A',
-  white: '#FFFFFF',
-  background: '#F5F5F5',
-  alert: '#C25050',
-};
+/** How many vitals show before the reader asks for the rest. */
+const PRIMARY_VITALS = 6;
 
-function VitalComparison({ label, current, baseline, unit }: any) {
-  if (current === undefined || baseline === undefined) return null;
-  const currentVal = Math.round(current);
-  const baseVal = Math.round(baseline);
-  const diff = currentVal - baseVal;
-  
+interface VitalSpec {
+  label: string;
+  /** Reads the value off a measurement or baseline record. */
+  read: (source: any) => number | undefined;
+  unit?: string;
+  decimals: number;
+  /** Which direction of change is a good sign. */
+  higherIsBetter: boolean;
+}
+
+const VITALS: VitalSpec[] = [
+  { label: 'Heart rate', read: (s) => s?.heart_rate, unit: 'bpm', decimals: 0, higherIsBetter: false },
+  { label: 'HRV (RMSSD)', read: (s) => s?.rmssd, unit: 'ms', decimals: 0, higherIsBetter: true },
+  {
+    label: 'Blood oxygen',
+    read: (s) => (s?.average_spo2_value != null ? s.average_spo2_value * 100 : undefined),
+    unit: '%',
+    decimals: 0,
+    higherIsBetter: true,
+  },
+  { label: 'Steps', read: (s) => s?.steps_count, decimals: 0, higherIsBetter: true },
+  { label: 'Body temp', read: (s) => s?.body_temperature_avg, unit: '°C', decimals: 1, higherIsBetter: false },
+  { label: 'Sleep quality', read: (s) => s?.how_sleep, decimals: 1, higherIsBetter: true },
+  { label: 'Breathing', read: (s) => s?.s_covid_breath, unit: '/ 6', decimals: 0, higherIsBetter: false },
+  { label: 'Fatigue', read: (s) => s?.s_covid_fatigue, unit: '/ 6', decimals: 0, higherIsBetter: false },
+  { label: 'Pain', read: (s) => s?.s_covid_pain, unit: '/ 6', decimals: 0, higherIsBetter: false },
+  { label: 'Brain fog', read: (s) => s?.s_covid_confusion, unit: '/ 6', decimals: 0, higherIsBetter: false },
+];
+
+function VitalTile({
+  spec,
+  current,
+  baseline,
+}: {
+  spec: VitalSpec;
+  current: number;
+  baseline?: number;
+}) {
+  const format = (n: number) =>
+    spec.decimals === 0 ? Math.round(n).toLocaleString() : n.toFixed(spec.decimals);
+
+  const diff = baseline === undefined ? undefined : current - baseline;
+  const rounded =
+    diff === undefined
+      ? undefined
+      : Number(diff.toFixed(spec.decimals));
+
+  let deltaColor: string = colors.textDim;
+  let deltaText = '—';
+  if (rounded !== undefined && rounded !== 0) {
+    const improving = spec.higherIsBetter ? rounded > 0 : rounded < 0;
+    deltaColor = improving ? colors.low : colors.elevated;
+    deltaText = `${rounded > 0 ? '+' : '−'}${format(Math.abs(rounded))}`;
+  }
+
   return (
-    <View style={styles.vitalItem}>
-      <Text style={styles.vitalLabel}>{label}</Text>
-      <View style={styles.vitalValues}>
-        <Text style={styles.vitalCurrent}>{currentVal} {unit}</Text>
-        <Text style={styles.vitalBaseline}>Normal: {baseVal}</Text>
+    <View style={styles.tile}>
+      <View style={styles.tileHead}>
+        <Text style={styles.tileLabel} numberOfLines={1}>
+          {spec.label}
+        </Text>
+        <Text style={[styles.tileDelta, { color: deltaColor }]}>{deltaText}</Text>
       </View>
-      <Text style={[styles.vitalDiff, { color: diff === 0 ? 'transparent' : (label === 'HRV (RMSSD)' ? diff < 0 : diff > 0) ? COLORS.alert : COLORS.primary }]}>
-        {diff > 0 ? '+' : ''}{diff} {unit}
+      <View style={styles.tileValueRow}>
+        <Text style={styles.tileValue}>{format(current)}</Text>
+        {spec.unit ? <Text style={styles.tileUnit}>{spec.unit}</Text> : null}
+      </View>
+      <Text style={styles.tileBaseline}>
+        {baseline === undefined ? 'no baseline yet' : `normal ${format(baseline)}`}
       </Text>
     </View>
   );
@@ -50,140 +99,78 @@ function VitalComparison({ label, current, baseline, unit }: any) {
 export default function DashboardScreen() {
   const { patientId } = useAuth();
   const { predictions, isLoading, refetch } = usePredictions(patientId || '');
-  const { anomalies } = useAnomalies(patientId || '');
+  const { anomalies, refetch: refetchAnomalies } = useAnomalies(patientId || '');
   const { latestMeasurement, baseline, refetch: refetchVitals } = useVitals(patientId || '');
   const [refreshing, setRefreshing] = useState(false);
+  const [showAllVitals, setShowAllVitals] = useState(false);
 
   const latestPrediction = predictions?.[0];
-
-  const recentAnomalies = anomalies?.filter((a) => {
-    if (!latestMeasurement) return true;
-    const measurementTime = new Date(latestMeasurement.time).getTime();
-    const anomalyTime = new Date(a.detected_at).getTime();
-    // Only show anomalies if their timestamp matches the very latest measurement in the system
-    // (allowing a small 1-minute buffer for floating point or timestamp differences)
-    return Math.abs(measurementTime - anomalyTime) < 60 * 1000;
-  });
+  const recentAnomalies = anomalies?.slice(0, 3) || [];
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    await Promise.all([refetch(), refetchVitals()]);
+    await Promise.all([refetch(), refetchVitals(), refetchAnomalies()]);
     setRefreshing(false);
-  }, [refetch, refetchVitals]);
+  }, [refetch, refetchVitals, refetchAnomalies]);
 
   const handleSync = useCallback(() => {
-    Promise.all([refetch(), refetchVitals()]).catch(console.error);
-  }, [refetch, refetchVitals]);
+    Promise.all([refetch(), refetchVitals(), refetchAnomalies()]).catch(console.error);
+  }, [refetch, refetchVitals, refetchAnomalies]);
 
   useWebSocketSync(patientId || null, handleSync);
 
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading your forecast...</Text>
+        <ActivityIndicator size="large" color={colors.low} />
+        <Text style={styles.loadingText}>Loading your forecast…</Text>
       </View>
     );
   }
 
+  const available = latestMeasurement
+    ? VITALS.filter((spec) => spec.read(latestMeasurement) !== undefined)
+    : [];
+  const visible = showAllVitals ? available : available.slice(0, PRIMARY_VITALS);
+
   return (
     <ScrollView
       style={styles.container}
+      showsVerticalScrollIndicator={false}
       contentContainerStyle={styles.content}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
           onRefresh={onRefresh}
-          tintColor={COLORS.primary}
-          colors={[COLORS.primary]}
+          tintColor={colors.low}
+          colors={[colors.low]}
         />
       }
     >
-      {/* Risk Badge */}
       {latestPrediction && (
-        <RiskBadge riskScore={latestPrediction.risk_12h ?? 0} />
+        <RiskBadge
+          riskScore={latestPrediction.risk_12h ?? 0}
+          predictedAt={latestPrediction.predicted_at}
+          uncertainty={latestPrediction.uncertainty ?? undefined}
+          modelVersion={latestPrediction.model_version ?? undefined}
+        />
       )}
 
-      {/* Current Vitals vs Baseline */}
-      {latestMeasurement && (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Current Vitals vs Normal Baseline</Text>
-          <Text style={styles.cardSubtitle}>
-            Comparing your latest wearable data to your low-risk baseline
-          </Text>
-          <ScrollView style={{ maxHeight: 180 }} nestedScrollEnabled showsVerticalScrollIndicator={true}>
-            <View style={styles.vitalsGrid}>
-              <VitalComparison 
-                label="Heart Rate" 
-                current={latestMeasurement.heart_rate} 
-                baseline={baseline.heart_rate} 
-                unit="bpm" 
-              />
-              <VitalComparison 
-                label="HRV (RMSSD)" 
-                current={latestMeasurement.rmssd} 
-                baseline={baseline.rmssd} 
-                unit="ms" 
-              />
-              <VitalComparison 
-                label="Blood Oxygen" 
-                current={latestMeasurement.average_spo2_value ? latestMeasurement.average_spo2_value * 100 : undefined} 
-                baseline={baseline.average_spo2_value ? baseline.average_spo2_value * 100 : undefined} 
-                unit="%" 
-              />
-              <VitalComparison 
-                label="Steps" 
-                current={latestMeasurement.steps_count} 
-                baseline={baseline.steps_count} 
-                unit="steps" 
-              />
-              <VitalComparison 
-                label="Body Temp" 
-                current={latestMeasurement.body_temperature_avg} 
-                baseline={baseline.body_temperature_avg} 
-                unit="°C" 
-              />
-              <VitalComparison 
-                label="Sleep Quality" 
-                current={latestMeasurement.how_sleep} 
-                baseline={baseline.how_sleep} 
-                unit="" 
-              />
-              <VitalComparison 
-                label="Breathing Difficulty" 
-                current={latestMeasurement.s_covid_breath} 
-                baseline={baseline.s_covid_breath} 
-                unit="/ 6" 
-              />
-              <VitalComparison 
-                label="Fatigue Severity" 
-                current={latestMeasurement.s_covid_fatigue} 
-                baseline={baseline.s_covid_fatigue} 
-                unit="/ 6" 
-              />
-              <VitalComparison 
-                label="Pain Level" 
-                current={latestMeasurement.s_covid_pain} 
-                baseline={baseline.s_covid_pain} 
-                unit="/ 6" 
-              />
-              <VitalComparison 
-                label="Brain Fog" 
-                current={latestMeasurement.s_covid_confusion} 
-                baseline={baseline.s_covid_confusion} 
-                unit="/ 6" 
-              />
-            </View>
-          </ScrollView>
-        </View>
+      {predictions && predictions.length > 1 && (
+        <RiskTrendChart predictions={predictions} />
       )}
 
-      {/* Forecast Chart */}
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>48-Hour Risk Forecast</Text>
-        <Text style={styles.cardSubtitle}>
-          Pull down to refresh with latest watch data
-        </Text>
+        <View style={styles.cardHead}>
+          <Text style={styles.cardTitle}>48-hour forecast</Text>
+          <Text style={styles.cardSubtitle}>
+            {latestPrediction?.uncertainty
+              ? `The pale band on each bar is the model's ±${(
+                  latestPrediction.uncertainty * 100
+                ).toFixed(1)}% uncertainty.`
+              : 'Pull down to refresh with the latest watch data.'}
+          </Text>
+        </View>
         {latestPrediction ? (
           <ForecastChart
             risk12h={latestPrediction.risk_12h ?? 0}
@@ -200,26 +187,58 @@ export default function DashboardScreen() {
         )}
       </View>
 
-      {/* Anomaly Alerts */}
-      {recentAnomalies && recentAnomalies.length > 0 && (
+      {available.length > 0 && (
+        <View style={styles.card}>
+          <View style={styles.cardHead}>
+            <Text style={styles.cardTitle}>Vitals vs your baseline</Text>
+            <Text style={styles.cardSubtitle}>
+              Latest watch sync against your low-risk normal.
+            </Text>
+          </View>
+
+          <View style={styles.grid}>
+            {visible.map((spec) => (
+              <VitalTile
+                key={spec.label}
+                spec={spec}
+                current={spec.read(latestMeasurement) as number}
+                baseline={spec.read(baseline)}
+              />
+            ))}
+          </View>
+
+          {available.length > PRIMARY_VITALS && (
+            <TouchableOpacity
+              style={styles.moreButton}
+              onPress={() => setShowAllVitals((value) => !value)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.moreText}>
+                {showAllVitals ? 'Show fewer' : `Show all ${available.length} signals`}
+              </Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      )}
+
+      {recentAnomalies.length > 0 && (
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Recent Alerts</Text>
-          {recentAnomalies.slice(0, 3).map((anomaly) => (
+          <Text style={styles.sectionTitle}>Recent alerts</Text>
+          {recentAnomalies.map((anomaly) => (
             <AnomalyAlert
               key={anomaly.id}
               signal={anomaly.signal_name ?? 'Unknown'}
               score={anomaly.severity ?? 0}
               detectedAt={anomaly.detected_at}
+              baseline={baseline}
             />
           ))}
         </View>
       )}
 
-      {/* Last Updated */}
       {latestPrediction && (
         <Text style={styles.lastUpdated}>
-          Last updated:{' '}
-          {new Date(latestPrediction.predicted_at).toLocaleString()}
+          Last synced {new Date(latestPrediction.predicted_at).toLocaleString()}
         </Text>
       )}
     </ScrollView>
@@ -229,127 +248,138 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: colors.background,
   },
   content: {
-    padding: 20,
-    paddingBottom: 40,
+    padding: space.xl,
+    paddingBottom: space.xxxl,
+    gap: 14,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
-    gap: 12,
+    backgroundColor: colors.background,
+    gap: space.md,
   },
   loadingText: {
     fontSize: 14,
-    color: COLORS.bodyText,
+    color: colors.textMuted,
     letterSpacing: 0.3,
-  },
-  disclaimerBanner: {
-    backgroundColor: COLORS.lightGreenBg,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: COLORS.muted + '60',
-  },
-  disclaimerText: {
-    fontSize: 12,
-    color: COLORS.bodyText,
-    textAlign: 'center',
-    letterSpacing: 0.3,
-    fontWeight: '500',
   },
   card: {
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 20,
-    marginTop: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+    padding: space.xl,
+  },
+  cardHead: {
+    gap: space.xs,
+    marginBottom: space.lg + 2,
   },
   cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.darkText,
-    letterSpacing: 0.2,
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    color: colors.text,
   },
   cardSubtitle: {
     fontSize: 13,
-    color: COLORS.bodyText,
-    marginTop: 4,
-    marginBottom: 16,
-    letterSpacing: 0.2,
+    lineHeight: 17,
+    color: colors.textMuted,
   },
   section: {
-    marginTop: 24,
+    gap: space.md,
+    marginTop: space.sm,
   },
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.darkText,
-    marginBottom: 12,
-    letterSpacing: 0.2,
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    color: colors.text,
   },
   emptyState: {
-    paddingVertical: 32,
+    paddingVertical: space.xxxl,
     alignItems: 'center',
   },
   emptyText: {
     fontSize: 14,
-    color: COLORS.bodyText,
+    color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 20,
   },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
+  },
+  tile: {
+    width: '48%',
+    backgroundColor: colors.inset,
+    borderRadius: radius.input,
+    paddingVertical: space.md,
+    paddingHorizontal: 14,
+    gap: space.xs,
+  },
+  tileHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  tileLabel: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  tileDelta: {
+    fontSize: 11,
+    fontWeight: '700',
+    ...tabular,
+  },
+  tileValueRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: space.xs,
+  },
+  tileValue: {
+    fontSize: 21,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    color: colors.text,
+    ...tabular,
+  },
+  tileUnit: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  tileBaseline: {
+    fontSize: 11,
+    color: colors.textFaint,
+    ...tabular,
+  },
+  moreButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 14,
+    paddingVertical: 6,
+  },
+  moreText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.low,
+  },
   lastUpdated: {
     fontSize: 12,
-    color: COLORS.bodyText,
+    color: colors.textDim,
     textAlign: 'center',
-    marginTop: 24,
-    letterSpacing: 0.3,
-  },
-  vitalsGrid: {
-    marginTop: 8,
-    gap: 12,
-  },
-  vitalItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.muted + '30',
-  },
-  vitalLabel: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.darkText,
-  },
-  vitalValues: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  vitalCurrent: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.darkText,
-  },
-  vitalBaseline: {
-    fontSize: 11,
-    color: COLORS.bodyText,
-    marginTop: 2,
-  },
-  vitalDiff: {
-    flex: 1,
-    textAlign: 'right',
-    fontSize: 14,
-    fontWeight: '700',
+    marginTop: space.sm,
+    ...tabular,
   },
 });

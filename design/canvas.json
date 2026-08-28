@@ -1,0 +1,87 @@
+{
+  "artboards": [
+    {
+      "file": "Login.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 390,
+      "h": 900,
+      "title": "Sign in"
+    },
+    {
+      "file": "Register.dc.html",
+      "x": 470,
+      "y": 0,
+      "w": 390,
+      "h": 940,
+      "title": "Register"
+    },
+    {
+      "file": "Main.dc.html",
+      "x": 940,
+      "y": 0,
+      "w": 390,
+      "h": 1500,
+      "title": "Dashboard"
+    },
+    {
+      "file": "Log.dc.html",
+      "x": 1410,
+      "y": 0,
+      "w": 390,
+      "h": 1580,
+      "title": "Symptom log"
+    },
+    {
+      "file": "Insights.dc.html",
+      "x": 0,
+      "y": 1700,
+      "w": 390,
+      "h": 1220,
+      "title": "Insights"
+    },
+    {
+      "file": "Anomalies.dc.html",
+      "x": 470,
+      "y": 1700,
+      "w": 390,
+      "h": 940,
+      "title": "Alerts"
+    },
+    {
+      "file": "RiskStates.dc.html",
+      "x": 940,
+      "y": 1700,
+      "w": 390,
+      "h": 800,
+      "title": "Risk states"
+    },
+    {
+      "file": "Tokens.dc.html",
+      "x": 1410,
+      "y": 1700,
+      "w": 780,
+      "h": 1220,
+      "title": "Design tokens"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "overview",
+      "x": 0,
+      "y": -250,
+      "w": 820,
+      "text": "Long-COVID Support — refined dark redesign\n\nEach phone artboard is one screen unrolled: 390pt wide, tab bar pinned at the bottom. The real device viewport is 390x844, so anything past that is a scroll.\n\nNothing here touches the API layer, the hooks or the model. Styling, hierarchy and copy only."
+    },
+    {
+      "id": "tokens-note",
+      "x": 2270,
+      "y": 1700,
+      "w": 300,
+      "text": "Port this sheet first.\n\nOne shared theme.ts replaces the eight-key COLORS object that is copy-pasted into all five screen files today."
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

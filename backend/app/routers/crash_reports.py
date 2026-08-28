@@ -23,16 +23,33 @@ async def log_crash(payload: CrashReportCreate, db: AsyncSession = Depends(get_d
     
     # We no longer overwrite the day's previous log, preserving all patient entries.
     data = payload.model_dump(exclude={"reported_at"})
-    crash = CrashReport(**data, reported_at=report_time)
-    db.add(crash)
+    db_report = CrashReport(**data, reported_at=report_time)
+    db.add(db_report)
+    
+    # Check for severe symptom anomalies
+    from app.models.orm import Anomaly
+    
+    anomalies_created = False
+    if payload.s_covid_fatigue >= 5:
+        db.add(Anomaly(patient_id=payload.patient_id, detected_at=report_time, signal_name="s_covid_fatigue", severity=float(payload.s_covid_fatigue)))
+        anomalies_created = True
+    if payload.s_covid_pain >= 5:
+        db.add(Anomaly(patient_id=payload.patient_id, detected_at=report_time, signal_name="s_covid_pain", severity=float(payload.s_covid_pain)))
+        anomalies_created = True
+    if payload.s_covid_breath >= 5:
+        db.add(Anomaly(patient_id=payload.patient_id, detected_at=report_time, signal_name="s_covid_breath", severity=float(payload.s_covid_breath)))
+        anomalies_created = True
+    if payload.s_covid_confusion >= 5:
+        db.add(Anomaly(patient_id=payload.patient_id, detected_at=report_time, signal_name="s_covid_confusion", severity=float(payload.s_covid_confusion)))
+        anomalies_created = True
         
     await db.commit()
-    await db.refresh(crash)
+    await db.refresh(db_report)
     
-    # Notify connected mobile clients that new data is available
-    await notifier.notify(str(crash.patient_id))
+    # Notify clients of new data and potential anomalies
+    await notifier.notify(str(payload.patient_id))
     
-    return crash
+    return db_report
 
 
 @router.get("/{patient_id}", response_model=list[CrashReportRead])

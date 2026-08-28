@@ -1,31 +1,20 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, ScrollView, StyleSheet, ActivityIndicator } from 'react-native';
 import { ShapChart } from '../../components/ShapChart';
 import { useShap } from '../../hooks/useShap';
 import { usePredictions } from '../../hooks/usePredictions';
 import { useAuth } from '../../hooks/useAuth';
 import { useWebSocketSync } from '../../hooks/useWebSocketSync';
-
-const COLORS = {
-  primary: '#2D8A4E',
-  lightGreenBg: '#F0F9F4',
-  muted: '#A8D5BA',
-  darkText: '#1A3C2A',
-  bodyText: '#4A6B5A',
-  white: '#FFFFFF',
-  background: '#F5F5F5',
-};
+import { colors, radius, space, tabular } from '../../theme';
 
 export default function InsightsScreen() {
   const { patientId } = useAuth();
   const { shapValues, isLoading: shapLoading, refetch: refetchShap } = useShap(patientId || '');
-  const { predictions, isLoading: predLoading, refetch: refetchPredictions } = usePredictions(patientId || '');
+  const {
+    predictions,
+    isLoading: predLoading,
+    refetch: refetchPredictions,
+  } = usePredictions(patientId || '');
 
   const handleSync = React.useCallback(() => {
     Promise.all([refetchPredictions(), refetchShap()]).catch(console.error);
@@ -39,88 +28,85 @@ export default function InsightsScreen() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Analysing your data...</Text>
+        <ActivityIndicator size="large" color={colors.low} />
+        <Text style={styles.loadingText}>Analysing your data…</Text>
       </View>
     );
   }
+
+  const uncertainty = latestPrediction?.uncertainty ?? 0;
+  const confidence = Math.max(10, (1 - uncertainty) * 100);
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
     >
-      {/* Header */}
-      <Text style={styles.headerText}>Why is my risk score this level?</Text>
-      <Text style={styles.subText}>
-        The AI explains which signals from your watch and symptom logs
-        contributed most to today's forecast.
-      </Text>
-
-      {/* SHAP Feature Importance */}
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Feature Importance</Text>
-        <Text style={styles.cardSubtitle}>
-          Which signals contributed most to today's forecast
+      <View style={styles.intro}>
+        <Text style={styles.title}>Why is my risk this level?</Text>
+        <Text style={styles.subtitle}>
+          The signals from your watch and check-ins that the model leaned on most for
+          today's forecast.
         </Text>
+      </View>
+
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <Text style={styles.cardTitle}>Signal influence</Text>
+          <Text style={styles.cardSubtitle}>
+            Each signal's share of the model's total attention, strongest first.
+          </Text>
+        </View>
         {shapValues && Object.keys(shapValues).length > 0 ? (
           <ShapChart shapValues={shapValues} />
         ) : (
           <View style={styles.emptyState}>
             <Text style={styles.emptyText}>
-              No SHAP analysis available yet. Run a prediction from the
-              Dashboard first.
+              No analysis available yet. Run a prediction from the Dashboard first.
             </Text>
           </View>
         )}
       </View>
 
-      {/* Model Confidence */}
       {latestPrediction && (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Model Confidence</Text>
-          <Text style={styles.cardSubtitle}>
-            How certain is the AI about its prediction
-          </Text>
-          <View style={styles.confidenceRow}>
-            <View style={styles.confidenceItem}>
-              <Text style={styles.confidenceLabel}>Uncertainty</Text>
-              <Text style={styles.confidenceValue}>
-                ±{((latestPrediction.uncertainty ?? 0) * 100).toFixed(1)}%
-              </Text>
+          <View style={styles.cardHead}>
+            <Text style={styles.cardTitle}>Model confidence</Text>
+            <Text style={styles.cardSubtitle}>
+              How certain the model is about today's forecast.
+            </Text>
+          </View>
+
+          <View style={styles.statRow}>
+            <View style={styles.stat}>
+              <Text style={styles.statLabel}>Uncertainty</Text>
+              <Text style={styles.statValue}>±{(uncertainty * 100).toFixed(1)}%</Text>
             </View>
-            <View style={styles.confidenceItem}>
-              <Text style={styles.confidenceLabel}>Model Version</Text>
-              <Text style={styles.confidenceValue}>
-                {latestPrediction.model_version ?? 'N/A'}
-              </Text>
+            <View style={styles.stat}>
+              <Text style={styles.statLabel}>Model version</Text>
+              <Text style={styles.statValue}>{latestPrediction.model_version ?? 'N/A'}</Text>
             </View>
           </View>
-          <View style={styles.confidenceBar}>
-            <View
-              style={[
-                styles.confidenceFill,
-                {
-                  width: `${Math.max(10, (1 - (latestPrediction.uncertainty ?? 0)) * 100)}%`,
-                },
-              ]}
-            />
+
+          <View style={styles.meter}>
+            <View style={[styles.meterFill, { flex: confidence }]} />
+            <View style={{ flex: 100 - confidence }} />
           </View>
-          <View style={styles.confidenceLabels}>
-            <Text style={styles.confidenceLabelSmall}>Low confidence</Text>
-            <Text style={styles.confidenceLabelSmall}>High confidence</Text>
+          <View style={styles.meterLabels}>
+            <Text style={styles.meterLabel}>Low confidence</Text>
+            <Text style={styles.meterLabel}>High confidence</Text>
           </View>
         </View>
       )}
 
-      {/* Disclaimer */}
-      <View style={styles.disclaimerCard}>
-        <Text style={styles.disclaimerTitle}>About these insights</Text>
-        <Text style={styles.disclaimerBody}>
-          SHAP (SHapley Additive exPlanations) values show how much each
-          input signal pushed the risk score up or down. Larger bars mean a
-          stronger influence on the prediction. This is a research tool — 
-          always consult your healthcare provider for medical decisions.
+      <View style={styles.about}>
+        <Text style={styles.aboutTitle}>About these insights</Text>
+        <Text style={styles.aboutBody}>
+          Influence is measured by muting each signal in turn and seeing how far the
+          model's output moves. It tells you which signals mattered, not whether they
+          pushed your risk up or down. This is a research tool — always consult your
+          healthcare provider for medical decisions.
         </Text>
       </View>
     </ScrollView>
@@ -130,131 +116,136 @@ export default function InsightsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: colors.background,
   },
   content: {
-    padding: 20,
-    paddingBottom: 40,
+    padding: space.xl,
+    paddingBottom: space.xxxl,
+    gap: 14,
   },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
-    gap: 12,
+    backgroundColor: colors.background,
+    gap: space.md,
   },
   loadingText: {
     fontSize: 14,
-    color: COLORS.bodyText,
+    color: colors.textMuted,
     letterSpacing: 0.3,
   },
-  headerText: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: COLORS.darkText,
-    letterSpacing: 0.2,
+  intro: {
+    gap: 6,
+    marginBottom: space.xs,
   },
-  subText: {
+  title: {
+    fontSize: 26,
+    fontWeight: '700',
+    letterSpacing: -0.6,
+    lineHeight: 30,
+    color: colors.text,
+  },
+  subtitle: {
     fontSize: 14,
-    color: COLORS.bodyText,
-    marginTop: 6,
-    marginBottom: 24,
     lineHeight: 20,
-    letterSpacing: 0.2,
+    color: colors.textMuted,
   },
   card: {
-    backgroundColor: COLORS.white,
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.card,
+    padding: space.xl,
+  },
+  cardHead: {
+    gap: space.xs,
+    marginBottom: space.lg + 2,
   },
   cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: COLORS.darkText,
-    letterSpacing: 0.2,
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: -0.1,
+    color: colors.text,
   },
   cardSubtitle: {
     fontSize: 13,
-    color: COLORS.bodyText,
-    marginTop: 4,
-    marginBottom: 16,
-    letterSpacing: 0.2,
+    lineHeight: 17,
+    color: colors.textMuted,
   },
   emptyState: {
-    paddingVertical: 24,
+    paddingVertical: space.xxl,
     alignItems: 'center',
   },
   emptyText: {
     fontSize: 14,
-    color: COLORS.bodyText,
+    color: colors.textMuted,
     textAlign: 'center',
     lineHeight: 20,
   },
-  confidenceRow: {
+  statRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 16,
+    gap: 10,
   },
-  confidenceItem: {
-    alignItems: 'center',
+  stat: {
     flex: 1,
+    backgroundColor: colors.inset,
+    borderRadius: radius.input,
+    paddingVertical: space.md,
+    paddingHorizontal: 14,
+    gap: 5,
   },
-  confidenceLabel: {
-    fontSize: 12,
-    color: COLORS.bodyText,
-    letterSpacing: 0.3,
-    marginBottom: 4,
+  statLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
-  confidenceValue: {
-    fontSize: 18,
+  statValue: {
+    fontSize: 21,
     fontWeight: '700',
-    color: COLORS.darkText,
+    letterSpacing: -0.4,
+    color: colors.text,
+    ...tabular,
   },
-  confidenceBar: {
+  meter: {
+    flexDirection: 'row',
     height: 8,
-    backgroundColor: COLORS.muted + '30',
     borderRadius: 4,
+    backgroundColor: colors.inset,
     overflow: 'hidden',
+    marginTop: space.lg,
   },
-  confidenceFill: {
+  meterFill: {
     height: '100%',
-    backgroundColor: COLORS.primary,
     borderRadius: 4,
+    backgroundColor: colors.low,
   },
-  confidenceLabels: {
+  meterLabels: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 6,
+    marginTop: 7,
   },
-  confidenceLabelSmall: {
+  meterLabel: {
     fontSize: 11,
-    color: COLORS.bodyText + '80',
-    letterSpacing: 0.2,
+    color: colors.textDim,
   },
-  disclaimerCard: {
-    backgroundColor: COLORS.lightGreenBg,
-    borderRadius: 16,
-    padding: 20,
-    marginTop: 8,
+  about: {
+    backgroundColor: colors.inset,
     borderWidth: 1,
-    borderColor: COLORS.muted + '40',
+    borderColor: colors.lineStrong,
+    borderRadius: radius.card,
+    paddingVertical: 18,
+    paddingHorizontal: space.xl,
   },
-  disclaimerTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: COLORS.darkText,
-    marginBottom: 8,
-  },
-  disclaimerBody: {
+  aboutTitle: {
     fontSize: 13,
-    color: COLORS.bodyText,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  aboutBody: {
+    fontSize: 13,
     lineHeight: 19,
-    letterSpacing: 0.2,
+    color: colors.textMuted,
+    marginTop: 9,
   },
 });

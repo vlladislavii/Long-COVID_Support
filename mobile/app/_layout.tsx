@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '../hooks/useAuth';
 import { useEffect } from 'react';
 import { View, ActivityIndicator } from 'react-native';
-import { Stack as ExpoStack } from 'expo-router';
+import { colors } from '../theme';
 
 function RootLayoutNav() {
   const { patientId, isLoading } = useAuth();
@@ -26,24 +26,37 @@ function RootLayoutNav() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" />
+      <View
+        style={{
+          flex: 1,
+          justifyContent: 'center',
+          alignItems: 'center',
+          backgroundColor: colors.background,
+        }}
+      >
+        <ActivityIndicator size="large" color={colors.low} />
       </View>
     );
   }
 
   return (
-    <ExpoStack screenOptions={{ headerShown: false }}>
-      <ExpoStack.Screen name="login" />
-      <ExpoStack.Screen name="(tabs)" />
-    </ExpoStack>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="login" />
+      <Stack.Screen name="(tabs)" />
+    </Stack>
   );
 }
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
+      {/* Light status-bar content, because every screen sits on a dark surface. */}
+      <StatusBar style="light" />
       <RootLayoutNav />
     </AuthProvider>
   );

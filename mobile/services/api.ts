@@ -64,7 +64,10 @@ export interface Measurement {
 export const getPatients = () => api.get<Patient[]>('/patients/');
 export const getPatient = (patient_id: string) => api.get<Patient>(`/patients/${patient_id}`);
 export const createPatient = (data: Partial<Patient>) => api.post<Patient>('/patients/', data);
-export const getPredictions = (patient_id: string) => api.get<Prediction[]>(`/predictions/${patient_id}`);
+// The API caps `limit` at 100; ask for the maximum so the trend chart has
+// history to draw. Callers that only need the newest row still read [0].
+export const getPredictions = (patient_id: string, limit = 100) =>
+  api.get<Prediction[]>(`/predictions/${patient_id}?limit=${limit}`);
 export const triggerInference = (patient_id: string) => api.post(`/predictions/run/${patient_id}`);
 export const getShapValues = (patient_id: string) => api.get<ShapValues>(`/predictions/${patient_id}/shap`);
 
