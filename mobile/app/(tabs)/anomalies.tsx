@@ -10,6 +10,7 @@ import {
 import { AnomalyAlert } from '../../components/AnomalyAlert';
 import { useAnomalies } from '../../hooks/useAnomalies';
 import { useAuth } from '../../hooks/useAuth';
+import { useWebSocketSync } from '../../hooks/useWebSocketSync';
 
 const COLORS = {
   primary: '#2D8A4E',
@@ -32,14 +33,13 @@ export default function AnomaliesScreen() {
     setRefreshing(false);
   }, [refetch]);
 
-  React.useEffect(() => {
-    const intervalId = setInterval(() => {
-      refetch().catch(console.error);
-    }, 10000);
-    return () => clearInterval(intervalId);
+  const handleSync = React.useCallback(() => {
+    refetch().catch(console.error);
   }, [refetch]);
 
-  if (isLoading && !anomalies) {
+  useWebSocketSync(patientId || null, handleSync);
+
+  if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />

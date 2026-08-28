@@ -26,7 +26,7 @@ async def get_patient_baseline(patient_id: uuid.UUID):
     
     SIGNAL_COLS = [
         'heart_rate', 'rmssd', 'average_spo2_value', 'steps_count', 'how_sleep',
-        'body_temperature_avg', 'S_COVID_BREATH', 'S_COVID_FATIGUE', 'S_COVID_PAIN', 'S_COVID_CONFUSION'
+        'body_temperature_avg'
     ]
     
     for col in SIGNAL_COLS:

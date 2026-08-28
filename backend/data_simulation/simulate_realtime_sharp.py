@@ -19,7 +19,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 API_BASE = "http://localhost:8000"
-PATIENT_ID = "9c6a2fa2-3b05-4e29-9b83-55545b583346"
+PATIENT_ID = "c8f70335-ca92-4415-aeb5-ea7a3f4f8b1e"
 
 def get_or_create_patient():
     print(f"[*] Using specific patient ID: {PATIENT_ID}")
@@ -36,15 +36,26 @@ def clear_db():
     except:
         pass
 
-def generate_window(scenario: str) -> list:
-    """Generates a full 24-hour window (288 rows) based on the scenario."""
+def generate_window(scenario: str) -> tuple[list, dict]:
+    """Generates a full 24-hour window (288 rows) based on the scenario.
+    Returns (wearable_rows, symptom_report) — wearable data per 5-min, symptoms as a single report.
+    """
     now = datetime.now(timezone.utc)
     start = now - timedelta(hours=24)
     rows = []
     
+    # Default symptom scores per scenario
+    if scenario == "healthy":
+        symptom_report = {"s_covid_breath": 1, "s_covid_fatigue": 2, "s_covid_pain": 1, "s_covid_confusion": 1}
+    elif scenario == "missing":
+        symptom_report = {"s_covid_breath": 1, "s_covid_fatigue": 2, "s_covid_pain": 1, "s_covid_confusion": 1}
+    elif scenario == "crash":
+        symptom_report = {"s_covid_breath": 4, "s_covid_fatigue": 6, "s_covid_pain": 5, "s_covid_confusion": 4}
+    else:
+        symptom_report = {"s_covid_breath": 1, "s_covid_fatigue": 1, "s_covid_pain": 1, "s_covid_confusion": 1}
+    
     for i in range(288):
         t = start + timedelta(minutes=i * 5)
-        hour = t.hour
         
         if scenario == "healthy":
             hr = random.randint(60, 80)
@@ -56,7 +67,6 @@ def generate_window(scenario: str) -> list:
                 "how_sleep": 0,
                 "steps_count": random.randint(5, 25),
                 "body_temperature_avg": round(36.5 + random.uniform(-0.1, 0.1), 1),
-                "s_covid_breath": 1, "s_covid_fatigue": 2, "s_covid_pain": 1, "s_covid_confusion": 1,
             })
             
         elif scenario == "missing":
@@ -66,7 +76,6 @@ def generate_window(scenario: str) -> list:
                     "time": t.isoformat(),
                     "heart_rate": None, "rmssd": None, "average_spo2_value": None,
                     "how_sleep": None, "steps_count": None, "body_temperature_avg": None,
-                    "s_covid_breath": 1, "s_covid_fatigue": 2, "s_covid_pain": 1, "s_covid_confusion": 1,
                 })
             else:
                 hr = random.randint(60, 80)
@@ -78,7 +87,6 @@ def generate_window(scenario: str) -> list:
                     "how_sleep": 0,
                     "steps_count": random.randint(5, 25),
                     "body_temperature_avg": round(36.5 + random.uniform(-0.1, 0.1), 1),
-                    "s_covid_breath": 1, "s_covid_fatigue": 2, "s_covid_pain": 1, "s_covid_confusion": 1,
                 })
                 
         elif scenario == "crash":
@@ -92,10 +100,9 @@ def generate_window(scenario: str) -> list:
                 "how_sleep": -2,
                 "steps_count": 0, # Bedbound
                 "body_temperature_avg": round(random.uniform(37.5, 38.3), 1), # Feverish
-                "s_covid_breath": 4, "s_covid_fatigue": 6, "s_covid_pain": 5, "s_covid_confusion": 4,
             })
             
-    return rows
+    return rows, symptom_report
 
 
 def run_scenario(name: str, display_name: str, expect_anomaly: bool = False):
@@ -103,11 +110,14 @@ def run_scenario(name: str, display_name: str, expect_anomaly: bool = False):
     print("  1. Generating 24-hour timeline...")
     clear_db()
     
-    rows = generate_window(name)
+    rows, symptom_report = generate_window(name)
     m_resp = requests.post(f"{API_BASE}/measurements/", json={"patient_id": PATIENT_ID, "measurements": rows})
     if m_resp.status_code != 201:
         print(f"  [!] Failed to ingest measurements: {m_resp.text}")
         return
+    
+    # Submit symptom self-report to crash_reports
+    requests.post(f"{API_BASE}/crash_reports/", json={"patient_id": PATIENT_ID, **symptom_report})
     
     print("  2. Simulating real-time AI evaluation...")
     

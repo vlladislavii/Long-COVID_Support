@@ -1,23 +1,26 @@
 Personalized Self-Supervised Digital Phenotyping for Forecasting Post-Exertional Symptom Exacerbation in Long COVID
-Coding task
+
+1)
+Coding task:
 Develop a mobile and wearable-monitoring platform using:
-heart rate and heart-rate variability;
-oxygen saturation;
-sleep;
-activity and step counts;
-skin temperature;
-respiratory measurements;
-patient-reported fatigue, pain and cognitive symptoms.
+-heart rate and heart-rate variability;
+-oxygen saturation;
+-sleep;
+-activity and step counts;
+-skin temperature;
+-respiratory measurements;
+-patient-reported fatigue, pain and cognitive symptoms.
 
 Train a self-supervised time-series foundation model to learn individual physiological baselines. Add:
-anomaly detection;
-personalized forecasting;
-uncertainty estimation;
-missing-data imputation;
-interpretable risk factors;
-privacy-preserving federated training.
+-anomaly detection;
+-personalized forecasting;
+-uncertainty estimation;
+-missing-data imputation;
+-interpretable risk factors;
+-privacy-preserving federated training.
 
-Research question
+2)
+Research question (we must answer it in the report):
 Can the system forecast symptom deterioration or post-exertional malaise 12–48 hours before the patient reports it?
 
 Important framing
@@ -26,14 +29,12 @@ The system should be presented as a research and decision-support tool, not as a
 Required experiments
 Compare population-level and personalized models. Conduct temporal external validation and evaluate AUROC, PR-AUC, calibration, forecast horizon, false alarms and performance across patient subgroups.
 
-
-Look, task completion must cover topics that then will be described in report:
-A clearly novel algorithm or architecture, not merely the integration of existing libraries.
-Original or carefully curated data, preferably with external validation on another farm, institution, network or patient group.
-At least five strong baselines, hyperparameter optimization and full ablation studies.
-Statistical testing, confidence intervals and multiple random seeds.
-Experiments involving noise, missing data, domain shift, attacks or sensor failure.
-Evaluation of latency, energy, memory, communication cost and scalability.
-Explainability, calibration, privacy and ethical analysis.
-Reproducible source code, configuration files and experimental protocols.
-(just keep in mind that you do not need to writr report, but to implement the system and experiments that will be described in the report later)
+What you should have in your summer report:
+-A clearly novel algorithm or architecture, not merely the integration of existing libraries.
+-Original or carefully curated data, preferably with external validation on another farm, institution, network or patient group.
+-At least five strong baselines, hyperparameter optimization and full ablation studies.
+-Statistical testing, confidence intervals and multiple random seeds.
+-Experiments involving noise, missing data, domain shift, attacks or sensor failure.
+-Evaluation of latency, energy, memory, communication cost and scalability.
+-Explainability, calibration, privacy and ethical analysis.
+-Reproducible source code, configuration files and experimental protocols.

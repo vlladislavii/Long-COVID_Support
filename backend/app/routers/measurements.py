@@ -70,10 +70,13 @@ async def get_measurements(
 
 @router.delete("/{patient_id}", status_code=200)
 async def delete_measurements(patient_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
-    """Delete all measurements for a patient (used by simulation scripts)."""
-    from app.models.orm import Anomaly
+    """Delete all measurements and crash reports for a patient (used by simulation scripts)."""
+    from app.models.orm import Anomaly, CrashReport
     await db.execute(
         delete(Anomaly).where(Anomaly.patient_id == patient_id)
+    )
+    await db.execute(
+        delete(CrashReport).where(CrashReport.patient_id == patient_id)
     )
     result = await db.execute(
         delete(Measurement).where(Measurement.patient_id == patient_id)

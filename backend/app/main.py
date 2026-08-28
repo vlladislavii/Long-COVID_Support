@@ -1,7 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import patients, measurements, crash_reports, predictions, auth, anomalies
+from app.notifier import notifier
 
 app = FastAPI(
     title="Long-COVID Digital Phenotyping API",
@@ -33,3 +34,13 @@ app.include_router(anomalies.router)
 @app.get("/health", tags=["meta"])
 async def health():
     return {"status": "ok", "service": "long-covid-backend"}
+
+@app.websocket("/ws/{patient_id}")
+async def websocket_endpoint(websocket: WebSocket, patient_id: str):
+    await notifier.connect(websocket, patient_id)
+    try:
+        while True:
+            # Keep the connection open and wait for client to disconnect
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        notifier.disconnect(websocket, patient_id)

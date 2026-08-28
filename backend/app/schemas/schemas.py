@@ -45,11 +45,6 @@ class MeasurementCreate(BaseModel):
     how_sleep: int | None = Field(None, ge=-3, le=3, description="Sleep quality score")
     steps_count: int | None = Field(None, ge=0)
     body_temperature_avg: float | None = Field(None, ge=34.0, le=42.0, description="Body temp in Celsius")
-    # Patient-reported COVID symptom surveys (1-6 scale)
-    s_covid_breath: int | None = Field(None, ge=1, le=6, description="Breathing difficulty")
-    s_covid_fatigue: int | None = Field(None, ge=1, le=6, description="Fatigue severity")
-    s_covid_pain: int | None = Field(None, ge=1, le=6, description="Pain level")
-    s_covid_confusion: int | None = Field(None, ge=1, le=6, description="Brain fog severity")
 
 
 class MeasurementBatchCreate(BaseModel):
@@ -66,14 +61,23 @@ class MeasurementRead(MeasurementCreate):
 
 class CrashReportCreate(BaseModel):
     patient_id: uuid.UUID
-    pem_event: bool = True
+    s_covid_breath: int = Field(1, ge=1, le=6, description="Breathing difficulty (1=none, 6=extreme)")
+    s_covid_fatigue: int = Field(1, ge=1, le=6, description="Fatigue severity (1=none, 6=extreme)")
+    s_covid_pain: int = Field(1, ge=1, le=6, description="Pain level (1=none, 6=extreme)")
+    s_covid_confusion: int = Field(1, ge=1, le=6, description="Brain fog (1=none, 6=extreme)")
     notes: str | None = None
+    reported_at: datetime | None = None  # Allows simulation to insert historical logs
 
-
-class CrashReportRead(CrashReportCreate):
+class CrashReportRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    patient_id: uuid.UUID
     reported_at: datetime
+    s_covid_breath: int
+    s_covid_fatigue: int
+    s_covid_pain: int
+    s_covid_confusion: int
+    notes: str | None
 
 
 # ── Predictions ───────────────────────────────────────────────────────────────

@@ -44,11 +44,6 @@ class Measurement(Base):
     steps_count: Mapped[int | None] = mapped_column(Integer)
     body_temperature_avg: Mapped[float | None] = mapped_column(Float)
 
-    s_covid_breath: Mapped[int | None] = mapped_column(Integer)
-    s_covid_fatigue: Mapped[int | None] = mapped_column(Integer)
-    s_covid_pain: Mapped[int | None] = mapped_column(Integer)
-    s_covid_confusion: Mapped[int | None] = mapped_column(Integer)
-
     patient: Mapped["Patient"] = relationship(back_populates="measurements")
 
 class CrashReport(Base):
@@ -57,7 +52,10 @@ class CrashReport(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     patient_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("patients.id"))
     reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    pem_event: Mapped[bool] = mapped_column(Boolean, default=True)
+    s_covid_breath: Mapped[int] = mapped_column(SmallInteger, default=1)
+    s_covid_fatigue: Mapped[int] = mapped_column(SmallInteger, default=1)
+    s_covid_pain: Mapped[int] = mapped_column(SmallInteger, default=1)
+    s_covid_confusion: Mapped[int] = mapped_column(SmallInteger, default=1)
     notes: Mapped[str | None] = mapped_column(Text)
     patient: Mapped["Patient"] = relationship(back_populates="crash_reports")
 

@@ -10,6 +10,7 @@ import { ShapChart } from '../../components/ShapChart';
 import { useShap } from '../../hooks/useShap';
 import { usePredictions } from '../../hooks/usePredictions';
 import { useAuth } from '../../hooks/useAuth';
+import { useWebSocketSync } from '../../hooks/useWebSocketSync';
 
 const COLORS = {
   primary: '#2D8A4E',
@@ -26,14 +27,11 @@ export default function InsightsScreen() {
   const { shapValues, isLoading: shapLoading, refetch: refetchShap } = useShap(patientId || '');
   const { predictions, isLoading: predLoading, refetch: refetchPredictions } = usePredictions(patientId || '');
 
-  React.useEffect(() => {
-    const intervalId = setInterval(() => {
-      if (patientId) {
-        Promise.all([refetchPredictions(), refetchShap()]).catch(console.error);
-      }
-    }, 10000);
-    return () => clearInterval(intervalId);
-  }, [refetchPredictions, refetchShap, patientId]);
+  const handleSync = React.useCallback(() => {
+    Promise.all([refetchPredictions(), refetchShap()]).catch(console.error);
+  }, [refetchPredictions, refetchShap]);
+
+  useWebSocketSync(patientId || null, handleSync);
 
   const latestPrediction = predictions?.[0];
   const isLoading = shapLoading || predLoading;

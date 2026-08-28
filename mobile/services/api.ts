@@ -33,14 +33,20 @@ export interface ShapValues {
 
 export interface CrashReportPayload {
   patient_id: string;
-  pem_event: boolean;
+  s_covid_breath: number;
+  s_covid_fatigue: number;
+  s_covid_pain: number;
+  s_covid_confusion: number;
   notes?: string;
 }
 
 export interface CrashReport {
   id: string;
   patient_id: string;
-  pem_event: boolean;
+  s_covid_breath: number;
+  s_covid_fatigue: number;
+  s_covid_pain: number;
+  s_covid_confusion: number;
   notes: string | null;
   reported_at: string;
 }

@@ -12,31 +12,26 @@ router = APIRouter(prefix="/crash_reports", tags=["crash_reports"])
 
 from datetime import datetime, timezone
 
+from app.notifier import notifier
+
 @router.post("/", response_model=CrashReportRead, status_code=201)
 async def log_crash(payload: CrashReportCreate, db: AsyncSession = Depends(get_db)):
-    """Log a patient-reported PEM event. Updates if already logged today."""
+    """Log patient-reported symptom scores. Allows multiple logs per day."""
     
-    now = datetime.now(timezone.utc)
-    start_of_day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    # Use provided time (for simulation) or current server time
+    report_time = payload.reported_at or datetime.now(timezone.utc)
     
-    result = await db.execute(
-        select(CrashReport)
-        .where(CrashReport.patient_id == payload.patient_id)
-        .where(CrashReport.reported_at >= start_of_day)
-    )
-    existing_crash = result.scalars().first()
-    
-    if existing_crash:
-        existing_crash.pem_event = payload.pem_event
-        existing_crash.notes = payload.notes
-        existing_crash.reported_at = now
-        crash = existing_crash
-    else:
-        crash = CrashReport(**payload.model_dump())
-        db.add(crash)
+    # We no longer overwrite the day's previous log, preserving all patient entries.
+    data = payload.model_dump(exclude={"reported_at"})
+    crash = CrashReport(**data, reported_at=report_time)
+    db.add(crash)
         
     await db.commit()
     await db.refresh(crash)
+    
+    # Notify connected mobile clients that new data is available
+    await notifier.notify(str(crash.patient_id))
+    
     return crash
 
 

@@ -29,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.config import settings
-from app.models.orm import Measurement, Prediction
+from app.models.orm import Measurement, CrashReport, Prediction
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,8 @@ class InferenceService:
         if not measurements:
             raise ValueError(f"No measurements found in the last {WINDOW_HOURS}h for patient {patient_id}")
 
-        tensor = self._preprocess(measurements)
+        symptom_reports = await self._fetch_symptom_reports(patient_id)
+        tensor = self._preprocess(measurements, symptom_reports)
         risk_12h, risk_24h, risk_48h, uncertainty = self._mc_forward(tensor)
         shap_values = self._compute_shap(tensor)
 
@@ -104,15 +105,24 @@ class InferenceService:
         )
         return result.scalars().all()
 
-    def _preprocess(self, rows: list[Measurement]) -> np.ndarray:
-        """Build a (N_STEPS, 11) numpy array from raw DB rows.
+    async def _fetch_symptom_reports(self, patient_id: uuid.UUID) -> list[CrashReport]:
+        """Fetch recent symptom reports to merge with wearable measurements."""
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=WINDOW_HOURS + 24)
+        result = await self.db.execute(
+            select(CrashReport)
+            .where(CrashReport.patient_id == patient_id, CrashReport.reported_at >= cutoff)
+            .order_by(CrashReport.reported_at.asc())
+        )
+        return result.scalars().all()
+
+    def _preprocess(self, rows: list[Measurement], symptom_reports: list[CrashReport] = None) -> np.ndarray:
+        """Build a (N_STEPS, 11) numpy array by merging wearable data + symptom reports.
         Uses Pandas to resample and applies the same normaliser used in training.
         """
         import pandas as pd
         from ml.data.preprocess import PatientNormalizer, SIGNAL_COLS as ML_SIGNAL_COLS
         
-        # 1. Convert database rows into a DataFrame
-        # Map DB column names (lowercase) to the ML column names (mixed case for surveys)
+        # 1. Convert wearable measurement rows into a DataFrame
         data_dicts = []
         for r in rows:
             data_dicts.append({
@@ -124,15 +134,43 @@ class InferenceService:
                 'how_sleep': r.how_sleep,
                 'steps_count': r.steps_count,
                 'body_temperature_avg': r.body_temperature_avg,
-                'S_COVID_BREATH': r.s_covid_breath,
-                'S_COVID_FATIGUE': r.s_covid_fatigue,
-                'S_COVID_PAIN': r.s_covid_pain,
-                'S_COVID_CONFUSION': r.s_covid_confusion,
             })
         
         df = pd.DataFrame(data_dicts)
         
-        # 2. Resample to strict 5-minute windows
+        # 2. Merge symptom reports (forward-filled since patients report once/twice daily)
+        symptom_cols = ['S_COVID_BREATH', 'S_COVID_FATIGUE', 'S_COVID_PAIN', 'S_COVID_CONFUSION']
+        if symptom_reports:
+            symptom_dicts = []
+            for sr in symptom_reports:
+                symptom_dicts.append({
+                    'time': sr.reported_at,
+                    'S_COVID_BREATH': sr.s_covid_breath,
+                    'S_COVID_FATIGUE': sr.s_covid_fatigue,
+                    'S_COVID_PAIN': sr.s_covid_pain,
+                    'S_COVID_CONFUSION': sr.s_covid_confusion,
+                })
+            df_symptoms = pd.DataFrame(symptom_dicts)
+            if not pd.api.types.is_datetime64_any_dtype(df_symptoms['time']):
+                df_symptoms['time'] = pd.to_datetime(df_symptoms['time'])
+            
+            # Merge on nearest timestamp and forward-fill
+            if not pd.api.types.is_datetime64_any_dtype(df['time']):
+                df['time'] = pd.to_datetime(df['time'])
+            df = pd.merge_asof(
+                df.sort_values('time'),
+                df_symptoms.sort_values('time'),
+                on='time',
+                direction='backward'
+            )
+        
+        # Fill missing symptom scores with baseline (1 = no symptom)
+        for col in symptom_cols:
+            if col not in df.columns:
+                df[col] = 1
+            df[col] = df[col].fillna(1)
+        
+        # 3. Resample to strict 5-minute windows
         if not pd.api.types.is_datetime64_any_dtype(df['time']):
             df['time'] = pd.to_datetime(df['time'])
         df = df.set_index('time').sort_index()
@@ -157,14 +195,14 @@ class InferenceService:
             pad_df = pd.DataFrame(index=range(pad_length), columns=df_resampled.columns)
             df_resampled = pd.concat([pad_df, df_resampled], ignore_index=True)
             
-        # 3. Apply the pre-trained normalisation (Z-scoring)
+        # 4. Apply the pre-trained normalisation (Z-scoring)
         normalizer_path = str(PROJECT_ROOT / "ml" / "data" / "normalizer.pkl")
         if os.path.exists(normalizer_path):
             normalizer = PatientNormalizer()
             normalizer.load(normalizer_path)
             df_resampled = normalizer.transform(df_resampled)
             
-        # 4. Extract numpy array and add missingness mask channel
+        # 5. Extract numpy array and add missingness mask channel
         missingness = df_resampled[ML_SIGNAL_COLS].isna().any(axis=1).astype(float).values
         arr = df_resampled[ML_SIGNAL_COLS].fillna(0.0).values
         arr = np.concatenate([arr, missingness[:, None]], axis=1)  # (288, 11)

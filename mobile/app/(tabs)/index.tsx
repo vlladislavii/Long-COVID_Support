@@ -14,6 +14,7 @@ import { usePredictions } from '../../hooks/usePredictions';
 import { useAnomalies } from '../../hooks/useAnomalies';
 import { useAuth } from '../../hooks/useAuth';
 import { useVitals } from '../../hooks/useVitals';
+import { useWebSocketSync } from '../../hooks/useWebSocketSync';
 
 const COLORS = {
   primary: '#2D8A4E',
@@ -70,16 +71,13 @@ export default function DashboardScreen() {
     setRefreshing(false);
   }, [refetch, refetchVitals]);
 
-  // Auto-refresh polling every 10 seconds
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      // Background refresh without triggering the loading spinner
-      Promise.all([refetch(), refetchVitals()]).catch(console.error);
-    }, 10000);
-    return () => clearInterval(intervalId);
+  const handleSync = useCallback(() => {
+    Promise.all([refetch(), refetchVitals()]).catch(console.error);
   }, [refetch, refetchVitals]);
 
-  if (isLoading && !predictions) {
+  useWebSocketSync(patientId || null, handleSync);
+
+  if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />

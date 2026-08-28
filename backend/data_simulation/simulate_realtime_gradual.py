@@ -18,7 +18,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 API_BASE = "http://localhost:8000"
-PATIENT_ID = "9c6a2fa2-3b05-4e29-9b83-55545b583346"
+PATIENT_ID = "c8f70335-ca92-4415-aeb5-ea7a3f4f8b1e"
 
 def get_or_create_patient():
     print(f"[*] Using specific patient ID: {PATIENT_ID}")
@@ -30,8 +30,10 @@ def clear_db():
     except:
         pass
 
-def generate_chunk(start_time: datetime, num_rows: int, severity_ratio: float) -> list:
-    """Generates a chunk of rows with a specific severity ratio (0.0 = healthy, 1.0 = crash)"""
+def generate_chunk(start_time: datetime, num_rows: int, severity_ratio: float) -> tuple[list, dict]:
+    """Generates a chunk of rows with a specific severity ratio (0.0 = healthy, 1.0 = crash).
+    Returns (wearable_rows, symptom_report) — wearable data per 5-min, symptoms as a single report.
+    """
     rows = []
     for i in range(num_rows):
         t = start_time + timedelta(minutes=i * 5)
@@ -50,12 +52,16 @@ def generate_chunk(start_time: datetime, num_rows: int, severity_ratio: float) -
             "how_sleep": int(-3 * severity_ratio),
             "steps_count": int(max(0, steps_base + random.uniform(-2, 2))),
             "body_temperature_avg": round(36.6 + (1.5 * severity_ratio) + random.uniform(-0.1, 0.1), 1),
-            "s_covid_breath": int(1 + (4 * severity_ratio)),
-            "s_covid_fatigue": int(1 + (5 * severity_ratio)),
-            "s_covid_pain": int(1 + (4 * severity_ratio)),
-            "s_covid_confusion": int(1 + (3 * severity_ratio)),
         })
-    return rows
+
+    # Symptom report — one per chunk (patient self-reports once per period)
+    symptom_report = {
+        "s_covid_breath": int(1 + (4 * severity_ratio)),
+        "s_covid_fatigue": int(1 + (5 * severity_ratio)),
+        "s_covid_pain": int(1 + (4 * severity_ratio)),
+        "s_covid_confusion": int(1 + (3 * severity_ratio)),
+    }
+    return rows, symptom_report
 
 def main():
     try:
@@ -72,8 +78,9 @@ def main():
             
             # Step 1: Baseline 24 hours of healthy data
             print("  [*] Injecting initial 24 hours of HEALTHY baseline data...")
-            baseline = generate_chunk(current_time, 288, 0.0)
+            baseline, baseline_symptoms = generate_chunk(current_time, 288, 0.0)
             requests.post(f"{API_BASE}/measurements/", json={"patient_id": PATIENT_ID, "measurements": baseline})
+            requests.post(f"{API_BASE}/crash_reports/", json={"patient_id": PATIENT_ID, **baseline_symptoms})
             current_time += timedelta(minutes=288 * 5)
             
             # Initial prediction
@@ -81,23 +88,37 @@ def main():
             print(f"  -> Baseline 24-Hour Risk: {resp['risk_24h']*100:.1f}%\n")
             time.sleep(3)
             
-            # Step 2: Gradually worsen over 24 iterations (1 hour of data each iteration)
-            for step in range(1, 25):
-                severity = step / 24.0 # Goes from 0.04 to 1.0
-                print(f"  [Step {step}/24] Simulating 1 hour of telemetry (Severity: {severity*100:.0f}%)")
+            # Step 2: Gradually worsen over 12 iterations (2 hours of data each iteration)
+            for step in range(1, 13):
+                severity = step / 12.0 # Goes from ~0.08 to 1.0
+                print(f"\n=======================================================")
+                print(f"  [Step {step}/12] Simulating 2 hours of telemetry (Severity: {severity*100:.0f}%)")
+                print(f"=======================================================")
                 
-                chunk = generate_chunk(current_time, 12, severity)
+                print("    -> Generating new patient data...")
+                chunk, symptoms = generate_chunk(current_time, 24, severity)
+                time.sleep(3) # Increased gap after generation
+                
+                print("    -> Uploading wearable measurements...")
                 requests.post(f"{API_BASE}/measurements/", json={"patient_id": PATIENT_ID, "measurements": chunk})
-                current_time += timedelta(minutes=12 * 5)
+                time.sleep(2) # Gap before symptom logs
                 
+                print("    -> Uploading symptom self-report...")
+                requests.post(f"{API_BASE}/crash_reports/", json={"patient_id": PATIENT_ID, **symptoms})
+                current_time += timedelta(minutes=24 * 5)
+                time.sleep(2) # Gap before AI inference
+                
+                print("    -> Requesting AI inference...")
                 resp = requests.post(f"{API_BASE}/predictions/run/{PATIENT_ID}")
                 if resp.status_code == 201:
                     r = resp.json()
-                    print(f"    => Updated 24-Hour Risk : {r['risk_24h']*100:.1f}%")
-                    if r.get('shap_values') and severity > 0.5:
+                    print(f"       => Updated 24-Hour Risk : {r['risk_24h']*100:.1f}%")
+                    if r.get('shap_values'):
                         top = sorted(r['shap_values'].items(), key=lambda x: x[1], reverse=True)[0]
-                        print(f"    => Top Warning Sign: {top[0]}")
-                time.sleep(10)
+                        print(f"       => Top Warning Sign: {top[0]}")
+                        
+                print("\n  Waiting 15 seconds before next update cycle...")
+                time.sleep(15)
                 
             print("\n  [!] Patient has reached full PEM crash state.")
             print("  Restarting simulation in 15 seconds...\n")

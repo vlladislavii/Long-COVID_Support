@@ -27,10 +27,16 @@ TRAIN_RATIO    = 0.70
 
 def compute_pem_flags(df: pd.DataFrame) -> pd.Series:
     """
-    Ground-Truth Labels: Flags a step as a PEM Crash if the patient reported
-    an S_COVID_FATIGUE score of 4 or 5.
+    Ground-Truth Labels: Flags a step as a PEM Crash if ANY self-reported
+    symptom score reaches moderate severity (>= 4 on the 1-6 scale).
+    Symptoms: fatigue, chest pain, shortness of breath, confusion.
     """
-    return df["S_COVID_FATIGUE"] >= 4.0
+    return (
+        (df["S_COVID_FATIGUE"] >= 4.0) |
+        (df["S_COVID_PAIN"] >= 4.0) |
+        (df["S_COVID_BREATH"] >= 4.0) |
+        (df["S_COVID_CONFUSION"] >= 4.0)
+    )
 
 def build_labels_for_patient(
     pem_flags: np.ndarray,

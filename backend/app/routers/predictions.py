@@ -30,6 +30,8 @@ async def get_predictions(
     return rows
 
 
+from app.notifier import notifier
+
 @router.post("/run/{patient_id}", response_model=PredictionRead, status_code=201)
 async def run_inference(patient_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     """Trigger on-demand PEM risk inference for a patient.
@@ -39,6 +41,7 @@ async def run_inference(patient_id: uuid.UUID, db: AsyncSession = Depends(get_db
     """
     service = InferenceService(db)
     prediction = await service.run(patient_id)
+    await notifier.notify(str(patient_id))
     return prediction
 
 
